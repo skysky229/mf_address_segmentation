@@ -29,6 +29,9 @@ python -m tools.benchmark --n 24000
 
 # unit tests
 python -m unittest discover -s tests -t .
+
+# lookup build and query speed on 24,000 names
+python -m tools.benchmark_lookup
 ```
 
 ## Layout and owners
@@ -37,7 +40,7 @@ python -m unittest discover -s tests -t .
 mf_address_segmentation/
 ├── README.md              (4) how to run, offline
 ├── main.py                (3) entry point
-├── docs/                  lecturer's instructions
+├── docs/                  lecturer's instructions, rules of each module
 ├── src/
 │   ├── normalize.py       (1)
 │   ├── aliases.json       (1)
@@ -47,7 +50,8 @@ mf_address_segmentation/
 ├── tools/
 │   ├── generate.py        (4) noisy test generator
 │   ├── evaluate.py        (4) accuracy, timing, trace
-│   └── benchmark.py       (4)
+│   ├── benchmark.py       (4)
+│   └── benchmark_lookup.py (2) lookup speed on 24,000 names
 ├── tests/
 │   ├── test_normalize.py  (1)
 │   ├── test_lookup.py     (2)
@@ -82,8 +86,8 @@ Each person edits only their own files. Changes to another module go through its
 
 ## Status
 
-The current code is a runnable baseline (exact matching, greedy right-to-left
-parsing) so everyone can test end to end from day one. Each module has
-`TODO(person N)` markers for the real implementation (trie + edit distance,
+Normalization, fuzzy lookup and segmentation are implemented; their rules are in
+`docs/normalization_rules.md`, `docs/lookup_rules.md` and `docs/parse_rules.md`
+(lookup: a trie with edit distance, allowing typos and space errors; parse:
 DP segmentation). `data/db/sample_db.json` is a small illustrative database,
 not the lecturer's.
