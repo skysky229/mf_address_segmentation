@@ -7,7 +7,10 @@ import tempfile
 import time
 import unittest
 
-from tools.build_notebook import build
+from src import parse as src_parse
+from src.db_loader import load_db
+from tools.build_notebook import EXTRA_IMPORTS, build
+from tools.generate import ALL_NOISES, generate
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUBLIC = os.path.join(ROOT, "data", "public")
@@ -86,7 +89,7 @@ class TestBuildNotebook(unittest.TestCase):
         text = ["".join(c["source"]) for c in nb["cells"]]
         t = ["".join(c["source"]) for c in tpl["cells"]]
         self.assertEqual(text[0], t[0].replace("'Group_01'", f"'{GROUP}'"))
-        self.assertEqual(text[3], t[3].rstrip("\n") + "\nimport sys\nimport types\n")
+        self.assertEqual(text[3], t[3].rstrip("\n") + "\n" + "\n".join(EXTRA_IMPORTS) + "\n")
         head = "# NOTE: you MUST change this cell\n# New methods / functions must be written under class Solution.\n"
         self.assertTrue(text[4].startswith(head + "class Solution:\n"))
         self.assertTrue(t[4].startswith(head))
@@ -105,11 +108,39 @@ class TestBuildNotebook(unittest.TestCase):
         self.assertIn("# !pip install editdistance", py)
         self.assertFalse(any(ln.startswith("!") for ln in py.split("\n")))
 
-    def test_does_not_leak_into_sys_modules(self):
-        import sys
-        before = {k: sys.modules.get(k) for k in ("src", "src.parse")}
-        self.solution._load_modules()
-        self.assertEqual(before, {k: sys.modules.get(k) for k in ("src", "src.parse")})
+    def test_no_embedding_tricks(self):
+        with open(self.py, encoding="utf-8") as f:
+            code = f.read()
+        for bad in ("exec(", "eval(", "sys.modules", "types.", "open(", "import sys", "import types"):
+            self.assertNotIn(bad, code)
+
+    def _same_as_src(self, solution, cases):
+        mismatches = []
+        for c in cases:
+            expected = {k: v or "" for k, v in src_parse.parse(c["address"], self.db).items()}
+            got = solution.process(c["address"])
+            if got != expected:
+                mismatches.append((c["address"], got, expected))
+        self.assertEqual(mismatches[:5], [])
+        return len(cases)
+
+    def _all_cases(self):
+        cases = list(self.data)
+        for seed in (3, 7):
+            cases += generate(self.db, 2000, seed, 0.3, ALL_NOISES)
+            for noise in ALL_NOISES:
+                cases += generate(self.db, 500, seed, 1.0, [noise])
+        return cases
+
+    def test_equivalent_to_src_and_stateless(self):
+        self.db = load_db(PUBLIC)
+        cases = self._all_cases()
+        self.assertGreater(self._same_as_src(self.solution, cases), 10000)
+        fresh = type(self.solution)(_read_list("list_province.txt"), _read_list("list_ward.txt"),
+                                    _read_list("list_street.txt"))
+        self._same_as_src(fresh, cases[:3000])
+        for case in cases[:300]:  # same answer asked again (no state leaks between calls)
+            self.assertEqual(fresh.process(case["address"]), self.solution.process(case["address"]))
 
 
 if __name__ == "__main__":

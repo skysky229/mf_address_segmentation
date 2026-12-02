@@ -13,930 +13,192 @@ TEAM_NAME = 'Group_17'
 # NOTE: you CAN change this cell
 # import your library here
 import time
-import sys
-import types
+import math
+import re
+import unicodedata
+from collections import namedtuple
 
 # NOTE: you MUST change this cell
 # New methods / functions must be written under class Solution.
 class Solution:
-    _ALIASES_JSON = (
-        '{\n'
-        '  "_doc": "Vocabulary for src/normalize.py. Prefix words are written with accents; matching is accent-tolerant (see accent_required).",\n'
-        '  "prefixes": {\n'
-        '    "ward": ["phường", "p", "xã", "x", "thị trấn", "tt", "khu phố", "kp", "tổ", "thôn"],\n'
-        '    "province": ["tỉnh", "t", "thành phố", "tp"],\n'
-        '    "district": ["thị xã", "tx", "quận", "q", "huyện", "h"],\n'
-        '    "street": ["đường", "đ", "d", "phố", "ngõ", "hẻm", "ngách", "kiệt", "số nhà"]\n'
-        '  },\n'
-        '  "alley_prefixes": ["ngõ", "hẻm", "ngách", "kiệt", "số nhà"],\n'
-        '  "accent_required": ["tổ"],\n'
-        '  "mid_part_prefixes": ["tp", "tt", "tx", "kp", "phường", "thị trấn", "thành phố", "tỉnh", "huyện", "quận", "thị xã", "xã"],\n'
-        '  "glued_prefixes": ["p", "t", "tp", "tt", "tx", "h", "x", "q", "kp"],\n'
-        '  "digit_glued_prefixes": ["p", "q", "kp"],\n'
-        '  "country_suffixes": ["việt nam", "vietnam", "vn"],\n'
-        '  "province_aliases": {\n'
-        '    "hcm": "ho chi minh",\n'
-        '    "hcmc": "ho chi minh",\n'
-        '    "tphcm": "ho chi minh",\n'
-        '    "sg": "ho chi minh",\n'
-        '    "sai gon": "ho chi minh",\n'
-        '    "saigon": "ho chi minh",\n'
-        '    "hn": "ha noi",\n'
-        '    "hanoi": "ha noi",\n'
-        '    "dn": "da nang",\n'
-        '    "danang": "da nang"\n'
-        '  },\n'
-        '  "token_aliases": {\n'
-        '    "ql": "quoc lo",\n'
-        '    "cmt8": "cach mang thang 8",\n'
-        '    "cmtt8": "cach mang thang 8",\n'
-        '    "nkkn": "nam ky khoi nghia",\n'
-        '    "ntmk": "nguyen thi minh khai",\n'
-        '    "dbp": "dien bien phu",\n'
-        '    "thd": "tran hung dao"\n'
-        '  },\n'
-        '  "date_streets": {\n'
-        '    "1/5": "1 thang 5",\n'
-        '    "2/9": "2 thang 9",\n'
-        '    "3/2": "3 thang 2",\n'
-        '    "3/4": "3 thang 4",\n'
-        '    "19/5": "19 thang 5",\n'
-        '    "19/8": "19 thang 8",\n'
-        '    "23/9": "23 thang 9",\n'
-        '    "30/4": "30 thang 4",\n'
-        '    "30/10": "30 thang 10"\n'
-        '  },\n'
-        '  "variants": {\n'
-        '    "si": "sy",\n'
-        '    "ki": "ky",\n'
-        '    "li": "ly",\n'
-        '    "mi": "my",\n'
-        '    "qui": "quy"\n'
-        '  }\n'
-        '}\n'
-    )
+    # ------------------------------------------------------------ constants
+    # vocabulary (copy of src/aliases.json)
+    _CFG = {
+        "prefixes": {
+            "ward": [
+                "phường",
+                "p",
+                "xã",
+                "x",
+                "thị trấn",
+                "tt",
+                "khu phố",
+                "kp",
+                "tổ",
+                "thôn"
+            ],
+            "province": [
+                "tỉnh",
+                "t",
+                "thành phố",
+                "tp"
+            ],
+            "district": [
+                "thị xã",
+                "tx",
+                "quận",
+                "q",
+                "huyện",
+                "h"
+            ],
+            "street": [
+                "đường",
+                "đ",
+                "d",
+                "phố",
+                "ngõ",
+                "hẻm",
+                "ngách",
+                "kiệt",
+                "số nhà"
+            ]
+        },
+        "alley_prefixes": [
+            "ngõ",
+            "hẻm",
+            "ngách",
+            "kiệt",
+            "số nhà"
+        ],
+        "accent_required": [
+            "tổ"
+        ],
+        "mid_part_prefixes": [
+            "tp",
+            "tt",
+            "tx",
+            "kp",
+            "phường",
+            "thị trấn",
+            "thành phố",
+            "tỉnh",
+            "huyện",
+            "quận",
+            "thị xã",
+            "xã"
+        ],
+        "glued_prefixes": [
+            "p",
+            "t",
+            "tp",
+            "tt",
+            "tx",
+            "h",
+            "x",
+            "q",
+            "kp"
+        ],
+        "digit_glued_prefixes": [
+            "p",
+            "q",
+            "kp"
+        ],
+        "country_suffixes": [
+            "việt nam",
+            "vietnam",
+            "vn"
+        ],
+        "province_aliases": {
+            "hcm": "ho chi minh",
+            "hcmc": "ho chi minh",
+            "tphcm": "ho chi minh",
+            "sg": "ho chi minh",
+            "sai gon": "ho chi minh",
+            "saigon": "ho chi minh",
+            "hn": "ha noi",
+            "hanoi": "ha noi",
+            "dn": "da nang",
+            "danang": "da nang"
+        },
+        "token_aliases": {
+            "ql": "quoc lo",
+            "cmt8": "cach mang thang 8",
+            "cmtt8": "cach mang thang 8",
+            "nkkn": "nam ky khoi nghia",
+            "ntmk": "nguyen thi minh khai",
+            "dbp": "dien bien phu",
+            "thd": "tran hung dao"
+        },
+        "date_streets": {
+            "1/5": "1 thang 5",
+            "2/9": "2 thang 9",
+            "3/2": "3 thang 2",
+            "3/4": "3 thang 4",
+            "19/5": "19 thang 5",
+            "19/8": "19 thang 8",
+            "23/9": "23 thang 9",
+            "30/4": "30 thang 4",
+            "30/10": "30 thang 10"
+        },
+        "variants": {
+            "si": "sy",
+            "ki": "ky",
+            "li": "ly",
+            "mi": "my",
+            "qui": "quy"
+        }
+    }
 
-    _SRC_NORMALIZE = (
-        '"""Text normalization (owner: person 1).\n'
-        '\n'
-        'The same normalize() is applied to input addresses and to every database entry,\n'
-        'so both meet in the same form. Only this module cleans text.\n'
-        '\n'
-        'Public API:\n'
-        '    normalize(text)        -> flat list of tokens (frozen team interface)\n'
-        '    normalize_parts(text)  -> the same tokens grouped by comma-separated part\n'
-        '    prefix_hints(text)     -> field implied by the prefix removed from each part\n'
-        "    strip_accents(text)    -> accent-free text ('đ' -> 'd')\n"
-        '\n'
-        'Rules are listed in pipeline order in docs/normalization_rules.md.\n'
-        '"""\n'
-        'from __future__ import annotations\n'
-        '\n'
-        'import json\n'
-        'import os\n'
-        'import re\n'
-        'import unicodedata\n'
-        'from functools import lru_cache\n'
-        'from typing import Dict, List, Optional, Tuple\n'
-        '\n'
-        '# build_notebook: aliases.json text is injected by Solution (no file access)\n'
-        '_CFG = json.loads(_ALIASES_JSON)\n'
-        '\n'
-        '\n'
-        'def strip_accents(text: str) -> str:\n'
-        '    """Remove Vietnamese diacritics; \'đ\' is mapped by hand."""\n'
-        '    text = text.replace("đ", "d").replace("Đ", "D")\n'
-        '    text = unicodedata.normalize("NFD", text)\n'
-        '    return "".join(c for c in text if unicodedata.category(c) != "Mn")\n'
-        '\n'
-        '\n'
-        '@lru_cache(maxsize=4096)\n'
-        'def _bare(word: str) -> str:\n'
-        '    """Lowercase, accent-free form of one word (cached)."""\n'
-        '    return strip_accents(word).lower()\n'
-        '\n'
-        '\n'
-        '# ---------------------------------------------------------------- vocabulary\n'
-        '\n'
-        'def _words(entry: str) -> Tuple[str, ...]:\n'
-        '    return tuple(entry.lower().split())\n'
-        '\n'
-        '\n'
-        '# bare tuple -> (hint field, allowed accented spellings, is_alley, needs_accent)\n'
-        '_PREFIX: Dict[Tuple[str, ...], Tuple[str, set, bool]] = {}\n'
-        '_ALLEY = {_words(w) for w in _CFG["alley_prefixes"]}\n'
-        '_NEED_ACCENT = {_words(w) for w in _CFG["accent_required"]}\n'
-        'for _field, _list in _CFG["prefixes"].items():\n'
-        '    for _w in _list:\n'
-        '        _acc = _words(_w)\n'
-        '        _key = tuple(_bare(x) for x in _acc)\n'
-        '        _entry = _PREFIX.setdefault(_key, (_field, set(), _acc in _ALLEY))\n'
-        '        _entry[1].add(_acc)\n'
-        '_MAX_PREFIX = max(len(k) for k in _PREFIX)\n'
-        '_MID = {_words(w) for w in _CFG["mid_part_prefixes"]}\n'
-        '_GLUED = set(_CFG["glued_prefixes"])\n'
-        '_DIGIT_GLUED = re.compile(r"(%s)(\\d+)" % "|".join(sorted(_CFG["digit_glued_prefixes"], key=len, reverse=True)))\n'
-        '_COUNTRY = [tuple(_bare(x) for x in w.split()) for w in _CFG["country_suffixes"]]\n'
-        '_PROVINCE_ALIAS = {tuple(k.split()): v.split() for k, v in _CFG["province_aliases"].items()}\n'
-        '_TOKEN_ALIAS = {k: v.split() for k, v in _CFG["token_aliases"].items()}\n'
-        '_DATE = {k: v.split() for k, v in _CFG["date_streets"].items()}\n'
-        '_VARIANT = _CFG["variants"]\n'
-        '\n'
-        '_CONSONANTS = set("bcdfghjklmnpqrstvwxz")\n'
-        '_DIGRAPH = {"th", "tr", "ph", "qu"}  # valid Vietnamese onsets that begin with t/h/x/p/q\n'
-        '\n'
-        '_SEPARATORS = re.compile(r"[,;|\\n\\r]+|\\s+[-–—]+\\s+|[–—]+")\n'
-        '_TOKEN = re.compile(r"[^\\W_]+(?:[/-][^\\W_]+)*\\.?")\n'
-        '_NUMBER = re.compile(r"\\d+[a-z]?(?:[/-]\\d+[a-z]?)*")\n'
-        '_QL_DIGIT = re.compile(r"ql(\\d\\w*)")\n'
-        '\n'
-        '# token = (accented lowercase, bare form, followed by a dot)\n'
-        'Tok = Tuple[str, str, bool]\n'
-        '\n'
-        '\n'
-        '# ------------------------------------------------------------- tokenization\n'
-        '\n'
-        'def _split_glued(word: str, first: bool) -> List[str]:\n'
-        '    """Split glued words in original case: PhườngTuần, TPĐà, TQuảng, Tlong."""\n'
-        '    pieces: List[str] = []\n'
-        '    start = 0\n'
-        '    for k in range(1, len(word)):\n'
-        '        if word[k].isupper() and word[k - 1].islower():  # lower -> UPPER boundary\n'
-        '            # a one-letter left piece (hCáy, gNãi) is a typo unless it is a glued\n'
-        '            # prefix letter opening the part (TQuảng)\n'
-        '            if k - start == 1 and not (first and not pieces and _bare(word[start]) in _GLUED):\n'
-        '                continue\n'
-        '            pieces.append(word[start:k])\n'
-        '            start = k\n'
-        '    pieces.append(word[start:])\n'
-        '    out: List[str] = []\n'
-        '    for p in pieces:\n'
-        '        k = next((i for i, c in enumerate(p) if c.islower()), -1)\n'
-        '        # run of capitals then lowercase: the last capital starts the next word (TPĐà, PBồ)\n'
-        '        if (k >= 2 and p[:k - 1].isalpha() and _bare(p[:k - 1]) in _GLUED\n'
-        '                and not (k == 2 and _bare(p[0]).lower() == _bare(p[1]).lower())):  # TTiêm, HHóa: doubled letter\n'
-        '            out.extend((p[:k - 1], p[k - 1:]))\n'
-        '        else:\n'
-        '            out.append(p)\n'
-        '    if first and len(out) == 1:\n'
-        '        w = out[0]\n'
-        '        s = _bare(w)\n'
-        "        # 'Tlong': capital + prefix letter + a consonant cluster no Vietnamese word starts with\n"
-        '        if (len(s) >= 3 and w[0].isupper() and w[1:].islower() and s[0] in "thxpq"\n'
-        '                and s[1] in _CONSONANTS and s[:2] not in _DIGRAPH and s[:2] not in _GLUED\n'
-        '                and s not in _TOKEN_ALIAS and (s,) not in _PROVINCE_ALIAS):\n'
-        '            out = [w[0], w[1:]]\n'
-        '    return out\n'
-        '\n'
-        '\n'
-        'def _tokenize(part: str) -> List[Tok]:\n'
-        '    """Turn one comma-separated part into tokens, splitting glued words."""\n'
-        '    toks: List[Tok] = []\n'
-        '    for m in _TOKEN.finditer(part):\n'
-        '        w = m.group(0)\n'
-        '        dotted = w.endswith(".")\n'
-        '        if dotted:\n'
-        '            w = w[:-1]\n'
-        '        if ("-" in w or "/" in w) and not any(c.isdigit() for c in w):\n'
-        '            subs = re.split(r"[/-]", w)  # Việt-Trung -> two words\n'
-        '        else:\n'
-        '            subs = [w]\n'
-        '        for si, sub in enumerate(subs):\n'
-        '            pieces = _split_glued(sub, first=not toks)\n'
-        '            for pi, p in enumerate(pieces):\n'
-        '                last = si == len(subs) - 1 and pi == len(pieces) - 1\n'
-        '                acc = p.lower()\n'
-        '                toks.append((acc, _bare(acc), dotted and last))\n'
-        '    if toks:  # P3, Q1, KP2 at the start of a part\n'
-        '        m = _DIGIT_GLUED.fullmatch(toks[0][1])\n'
-        '        if m:\n'
-        '            toks[0:1] = [(m.group(1), m.group(1), False), (m.group(2), m.group(2), toks[0][2])]\n'
-        '    return toks\n'
-        '\n'
-        '\n'
-        '# ----------------------------------------------------------- prefix removal\n'
-        '\n'
-        'def _match_prefix(toks: List[Tok], i: int, at_start: bool):\n'
-        '    """Return (length, field, is_alley) if a prefix begins at toks[i], else None."""\n'
-        '    for n in range(min(_MAX_PREFIX, len(toks) - i), 0, -1):\n'
-        '        window = toks[i:i + n]\n'
-        '        entry = _PREFIX.get(tuple(t[1] for t in window))\n'
-        '        if entry is None:\n'
-        '            continue\n'
-        '        acc = tuple(t[0] for t in window)\n'
-        '        bare = tuple(t[1] for t in window)\n'
-        '        if acc != bare and acc not in entry[1]:\n'
-        '            continue  # accented, but not the prefix spelling: phương, quản, ...\n'
-        '        if acc == bare and bare in _NEED_ACCENT:\n'
-        "            continue  # 'to' may be a name (Tô Hiệu); only 'tổ' is a prefix\n"
-        '        if not at_start and not (n == 1 and window[0][2]) and acc not in _MID:\n'
-        '            continue  # mid-part: only dotted single words or safe long forms\n'
-        '        return n, entry[0], entry[2]\n'
-        '    return None\n'
-        '\n'
-        '\n'
-        'def _clean_part(toks: List[Tok]) -> Tuple[List[str], Optional[str]]:\n'
-        '    """Strip prefixes and house numbers; expand date streets. Returns (tokens, hint)."""\n'
-        '    n = len(toks)\n'
-        '    i = 0\n'
-        '    hint: Optional[str] = None\n'
-        '    alley = False\n'
-        '    street_prefix = False\n'
-        '    while i < n:\n'
-        '        m = _match_prefix(toks, i, True)\n'
-        '        if (m and i > 0 and hint is not None and m[0] == 1 and len(toks[i][1]) == 1\n'
-        '                and not toks[i][2]):\n'
-        "            m = None  # chained one-letter prefix needs a dot: 'Thành phố H Chí Minh'\n"
-        '        if m and i + m[0] < n:  # always keep at least one token\n'
-        '            hint = hint or m[1]\n'
-        '            alley = alley or m[2]\n'
-        '            street_prefix = street_prefix or (m[1] == "street" and not m[2])\n'
-        '            i += m[0]\n'
-        '            continue\n'
-        '        bare = toks[i][1]\n'
-        '        if alley and bare == "so" and i + 2 < n and _NUMBER.fullmatch(toks[i + 1][1]):\n'
-        "            i += 2  # 'Ngõ Số 177 ...': alley number written with 'số'\n"
-        '            continue\n'
-        '        admin = hint in ("ward", "district", "province")  # \'Phường 12\': number is the name\n'
-        '        if not admin and _NUMBER.fullmatch(bare) and i + 1 < n and toks[i + 1][1] != "thang":\n'
-        "            i += 1  # house / alley number; '2 Tháng 9' is kept\n"
-        '            if i + 1 < n and len(toks[i][1]) == 1 and toks[i][1].isalpha() and (toks[i][1],) not in _PREFIX:\n'
-        "                i += 1  # '74/59 B Đường ...'\n"
-        '            continue\n'
-        '        break\n'
-        '    out: List[str] = []\n'
-        '    j = i\n'
-        '    while j < n:\n'
-        '        m = _match_prefix(toks, j, False) if j > i else None\n'
-        '        if m:\n'
-        '            j += m[0]\n'
-        '            continue\n'
-        '        bare = toks[j][1]\n'
-        '        if j == i and bare in _DATE and (street_prefix or n - i == 1) and not alley:\n'
-        '            out.extend(_DATE[bare])\n'
-        '        elif bare in _TOKEN_ALIAS:\n'
-        '            out.extend(_TOKEN_ALIAS[bare])\n'
-        '        elif _QL_DIGIT.fullmatch(bare):\n'
-        '            out.extend(["quoc", "lo", _QL_DIGIT.fullmatch(bare).group(1)])\n'
-        '        else:\n'
-        '            out.append(bare)\n'
-        '        j += 1\n'
-        '    return out, hint\n'
-        '\n'
-        '\n'
-        '# ------------------------------------------------------------ whole address\n'
-        '\n'
-        'def _drop_country(parts: List[List[str]]) -> None:\n'
-        '    """Remove a trailing \'Việt Nam\' / \'VN\' from the last part (in place)."""\n'
-        '    if not parts:\n'
-        '        return\n'
-        '    last = parts[-1]\n'
-        '    for suffix in _COUNTRY:\n'
-        '        k = len(suffix)\n'
-        '        if len(last) >= k and tuple(last[-k:]) == suffix:\n'
-        '            del last[-k:]\n'
-        '            return\n'
-        '\n'
-        '\n'
-        'def _expand_provinces(parts: List[List[str]]) -> None:\n'
-        '    """Expand province abbreviations (HCM, HN, DN, SG) at the end of a part (in place)."""\n'
-        '    for idx, toks in enumerate(parts):\n'
-        '        for k in (2, 1):\n'
-        '            if len(toks) < k:\n'
-        '                continue\n'
-        '            repl = _PROVINCE_ALIAS.get(tuple(toks[-k:]))\n'
-        '            if repl is not None and (idx == len(parts) - 1 or len(toks) == k):\n'
-        '                parts[idx] = toks[:-k] + repl\n'
-        '                break\n'
-        '\n'
-        '\n'
-        'def _run(text: str) -> List[Tuple[List[str], Optional[str]]]:\n'
-        '    """Full pipeline; returns (tokens, prefix hint) for every non-empty part."""\n'
-        '    if not text:\n'
-        '        return []\n'
-        '    text = unicodedata.normalize("NFC", text).replace("_", " ")\n'
-        '    cleaned: List[Tuple[List[str], Optional[str]]] = []\n'
-        '    for raw in _SEPARATORS.split(text):\n'
-        '        toks = _tokenize(raw)\n'
-        '        if toks:\n'
-        '            cleaned.append(_clean_part(toks))\n'
-        '    parts = [c[0] for c in cleaned]\n'
-        '    _drop_country(parts)\n'
-        '    _expand_provinces(parts)\n'
-        '    result = []\n'
-        '    for toks, (_, hint) in zip(parts, cleaned):\n'
-        '        toks = [_VARIANT.get(t, t) for t in toks]\n'
-        '        if toks:\n'
-        '            result.append((toks, hint))\n'
-        '    return result\n'
-        '\n'
-        '\n'
-        'def normalize_parts(text: str) -> List[List[str]]:\n'
-        '    """Return normalized tokens grouped by comma-separated part (empty parts dropped)."""\n'
-        '    return [toks for toks, _ in _run(text)]\n'
-        '\n'
-        '\n'
-        'def normalize(text: str) -> List[str]:\n'
-        '    """Return lowercase, accent-free tokens without house number or admin prefixes."""\n'
-        '    return [t for toks, _ in _run(text) for t in toks]\n'
-        '\n'
-        '\n'
-        'def prefix_hints(text: str) -> List[Optional[str]]:\n'
-        '    """Field implied by the prefix removed from each part, aligned with normalize_parts().\n'
-        '\n'
-        '    Values: "ward", "province", "district", "street" or None (no prefix).\n'
-        '    """\n'
-        '    return [hint for _, hint in _run(text)]\n'
-    )
+    _CONSONANTS = set("bcdfghjklmnpqrstvwxz")
+    _DIGRAPH = {"th", "tr", "ph", "qu"}  # valid Vietnamese onsets that begin with t/h/x/p/q
+    _SEPARATORS = re.compile(r"[,;|\n\r]+|\s+[-–—]+\s+|[–—]+")
+    _TOKEN = re.compile(r"[^\W_]+(?:[/-][^\W_]+)*\.?")
+    _NUMBER = re.compile(r"\d+[a-z]?(?:[/-]\d+[a-z]?)*")
+    _QL_DIGIT = re.compile(r"ql(\d\w*)")
+    _BARE_CACHE_SIZE = 4096
 
-    _SRC_LOOKUP = (
-        '"""Fuzzy lookup against the database lists (owner: person 2).\n'
-        '\n'
-        'Interface:\n'
-        '    build_index(db) -> Index\n'
-        '    lookup(text, field, index=None) -> [(entry, distance), ...] sorted by distance\n'
-        '\n'
-        '`text` is already normalized (space-joined tokens); lookup() does no cleaning\n'
-        'of its own. Entries returned are the ORIGINAL database strings. field is\n'
-        '"province", "ward" or "street".\n'
-        '\n'
-        'Algorithm: every word of every name is stored in a character trie (the\n'
-        'vocabulary), and the names of each field in a word trie, one word per edge.\n'
-        'A walk of the character trie finds, for each query word, the vocabulary words\n'
-        'within a few edits. A walk of the word trie along those words finds the names.\n'
-        'Rules and a worked example are in docs/lookup_rules.md.\n'
-        '"""\n'
-        'from __future__ import annotations\n'
-        '\n'
-        'import math\n'
-        'from typing import Dict, List, NamedTuple, Optional, Sequence, Set, Tuple\n'
-        '\n'
-        'from src.normalize import _CFG, normalize  # _CFG: the aliases.json that normalize() loaded\n'
-        '\n'
-        'FIELD_TO_KEY = {"province": "provinces", "ward": "wards", "street": "streets"}\n'
-        'ALIAS_TABLES = ("province_aliases", "token_aliases")  # alias -> normalized name\n'
-        '\n'
-        '# -------------------------------------------------------------------- limits\n'
-        '\n'
-        'MAX_DISTANCE = 3          # edits allowed in a whole name\n'
-        'CHARS_PER_EDIT = 4        # one edit per 4 query characters, spaces included\n'
-        'LONG_WORD = 6             # words this long may take 2 edits, shorter ones 1\n'
-        'SPACE_EDIT_COST = 1       # a missing or an extra space\n'
-        'NEAR_CACHE_SIZE = 100000  # the near-word cache is emptied at this size\n'
-        '\n'
-        '\n'
-        'def max_distance(text: str) -> int:\n'
-        '    """Edits allowed for a whole query: one per CHARS_PER_EDIT characters, at most MAX_DISTANCE."""\n'
-        '    return min(MAX_DISTANCE, len(text) // CHARS_PER_EDIT)\n'
-        '\n'
-        '\n'
-        'def word_bound(word: str) -> int:\n'
-        '    """Edits allowed inside one query word."""\n'
-        '    if any(c.isdigit() for c in word):\n'
-        "        return 0  # 'so 8' must never become 'so 9'\n"
-        '    if len(word) >= LONG_WORD:\n'
-        '        return 2\n'
-        '    return 1\n'
-        '\n'
-        '\n'
-        '# ---------------------------------------------------------------------- trie\n'
-        '\n'
-        'class TrieNode:\n'
-        '    """One trie node. Keys are strings (character trie) or tuples of words (word trie)."""\n'
-        '\n'
-        '    __slots__ = ("children", "entries", "shortest_key", "longest_key")  # less memory per node\n'
-        '\n'
-        '    def __init__(self) -> None:\n'
-        '        self.children: Dict[str, TrieNode] = {}  # next letter or word -> node\n'
-        '        self.entries: List[int] = []             # positions of the keys that end here\n'
-        '        self.shortest_key = math.inf             # shortest key passing through here\n'
-        '        self.longest_key = 0                     # longest key passing through here\n'
-        '\n'
-        '\n'
-        'def _insert(root: TrieNode, key: Sequence[str], entries: List[int]) -> None:\n'
-        '    """Add `key` to the trie and attach `entries` to its last node."""\n'
-        '    node = root\n'
-        '    for symbol in key:\n'
-        '        if symbol not in node.children:\n'
-        '            node.children[symbol] = TrieNode()\n'
-        '        node = node.children[symbol]\n'
-        '        node.shortest_key = min(node.shortest_key, len(key))\n'
-        '        node.longest_key = max(node.longest_key, len(key))\n'
-        '    for entry in entries:\n'
-        '        if entry not in node.entries:\n'
-        '            node.entries.append(entry)\n'
-        '\n'
-        '\n'
-        'def _keep_smaller(found: Dict[int, int], entry: int, distance: int) -> None:\n'
-        '    """Store `distance` for `entry` unless a smaller one is stored already."""\n'
-        '    if entry not in found or distance < found[entry]:\n'
-        '        found[entry] = distance\n'
-        '\n'
-        '\n'
-        '# ------------------------------------------------------------- edit distance\n'
-        '# An edit is: insert, delete or replace a letter, or swap two neighbouring\n'
-        '# letters. row[j] = edits between the key read so far and query[:j]; each trie\n'
-        '# node adds one letter to the key, so each node gets one row.\n'
-        '\n'
-        'def _next_row(query: str, letter: str, previous_letter: Optional[str],\n'
-        '              row_above: List[int], row_two_above: Optional[List[int]]) -> List[int]:\n'
-        '    """Edit-distance row after adding `letter` to the key."""\n'
-        '    row = [row_above[0] + 1]\n'
-        '    for j in range(1, len(query) + 1):\n'
-        '        replace = row_above[j - 1] if query[j - 1] == letter else row_above[j - 1] + 1\n'
-        '        delete = row_above[j] + 1  # `letter` is extra in the key\n'
-        '        insert = row[j - 1] + 1    # query[j - 1] is missing from the key\n'
-        '        best = min(replace, delete, insert)\n'
-        '        if row_two_above and j >= 2 and query[j - 1] == previous_letter and query[j - 2] == letter:\n'
-        "            best = min(best, row_two_above[j - 2] + 1)  # swap: 'thoung' -> 'thuong'\n"
-        '        row.append(best)\n'
-        '    return row\n'
-        '\n'
-        '\n'
-        'def find_near_words(root: TrieNode, word: str, bound: int) -> Dict[int, int]:\n'
-        '    """Return {vocabulary position: distance} for every key within `bound` edits of `word`."""\n'
-        '    found: Dict[int, int] = {}\n'
-        '\n'
-        '    def visit(node: TrieNode, letter: str, previous_letter: Optional[str],\n'
-        '              row_above: List[int], row_two_above: Optional[List[int]]) -> None:\n'
-        '        if node.shortest_key > len(word) + bound or node.longest_key < len(word) - bound:\n'
-        '            return  # every key below is too long or too short\n'
-        '        row = _next_row(word, letter, previous_letter, row_above, row_two_above)\n'
-        '        if row[-1] <= bound:\n'
-        '            for entry in node.entries:\n'
-        '                _keep_smaller(found, entry, row[-1])\n'
-        '        if min(row) > bound:\n'
-        '            return  # longer keys cannot do better than this row\n'
-        '        for next_letter, child in node.children.items():\n'
-        '            visit(child, next_letter, letter, row, row_above)\n'
-        '\n'
-        '    first_row = list(range(len(word) + 1))  # empty key against word[:j]\n'
-        '    for letter, child in root.children.items():\n'
-        '        visit(child, letter, None, first_row, None)\n'
-        '    return found\n'
-        '\n'
-        '\n'
-        '# --------------------------------------------------------------- name search\n'
-        '\n'
-        'class SpaceEdit(NamedTuple):\n'
-        '    """Read `query_words_used` query words as `name_words`: a space is missing or extra."""\n'
-        '\n'
-        '    name_words: Tuple[str, ...]\n'
-        '    query_words_used: int\n'
-        '    cost: int\n'
-        '\n'
-        '\n'
-        'class WordOptions(NamedTuple):\n'
-        '    """Ways to read the query from one word position on."""\n'
-        '\n'
-        '    near_words: Dict[str, int]    # name word -> distance to this query word\n'
-        '    space_edits: List[SpaceEdit]\n'
-        '\n'
-        '\n'
-        'def _follow(node: TrieNode, words: Tuple[str, ...]) -> Optional[TrieNode]:\n'
-        '    """Node reached by following `words` from `node`, or None."""\n'
-        '    for word in words:\n'
-        '        if word not in node.children:\n'
-        '            return None\n'
-        '        node = node.children[word]\n'
-        '    return node\n'
-        '\n'
-        '\n'
-        'def _matching_children(node: TrieNode, near_words: Dict[str, int]) -> List[Tuple[TrieNode, int]]:\n'
-        '    """(child, distance) for every near word that is a child of `node`."""\n'
-        '    if len(node.children) < len(near_words):  # loop over the smaller side\n'
-        '        return [(child, near_words[w]) for w, child in node.children.items() if w in near_words]\n'
-        '    return [(node.children[w], d) for w, d in near_words.items() if w in node.children]\n'
-        '\n'
-        '\n'
-        'def _find_names(root: TrieNode, options: List[WordOptions], bound: int) -> Dict[int, int]:\n'
-        '    """Return {name position: distance} for names the query can be read as within `bound` edits."""\n'
-        '    found: Dict[int, int] = {}\n'
-        '\n'
-        '    def visit(node: TrieNode, position: int, spent: int) -> None:\n'
-        '        if position == len(options):  # every query word is read\n'
-        '            for entry in node.entries:\n'
-        '                _keep_smaller(found, entry, spent)\n'
-        '            return\n'
-        '        for child, distance in _matching_children(node, options[position].near_words):\n'
-        '            if spent + distance <= bound:\n'
-        '                visit(child, position + 1, spent + distance)\n'
-        '        for edit in options[position].space_edits:\n'
-        '            child = _follow(node, edit.name_words)\n'
-        '            if child is not None and spent + edit.cost <= bound:\n'
-        '                visit(child, position + edit.query_words_used, spent + edit.cost)\n'
-        '\n'
-        '    visit(root, 0, 0)\n'
-        '    return found\n'
-        '\n'
-        '\n'
-        '# --------------------------------------------------------------------- index\n'
-        '\n'
-        'class Vocabulary(NamedTuple):\n'
-        '    """Every distinct word of every name, in a character trie."""\n'
-        '\n'
-        '    words: List[str]                    # position -> word\n'
-        '    word_set: Set[str]\n'
-        '    trie: TrieNode\n'
-        '    near_cache: Dict[str, WordOptions]  # query word -> its options, filled by lookup()\n'
-        '\n'
-        '\n'
-        'class FieldIndex(NamedTuple):\n'
-        '    """Word trie of one field; trie entries are positions in `names`."""\n'
-        '\n'
-        '    trie: TrieNode\n'
-        '    names: List[str]\n'
-        '\n'
-        '\n'
-        'class Index(NamedTuple):\n'
-        '    """One word trie per field and the shared vocabulary."""\n'
-        '\n'
-        '    fields: Dict[str, FieldIndex]\n'
-        '    vocabulary: Vocabulary\n'
-        '\n'
-        '\n'
-        '_cache: Optional[Index] = None  # last index built; used when lookup() gets no index\n'
-        '\n'
-        '\n'
-        'def _unique_names(entries) -> List[str]:\n'
-        '    """Strings of a database list, duplicates dropped, order kept."""\n'
-        '    if not isinstance(entries, (list, tuple)):\n'
-        '        return []\n'
-        '    names: List[str] = []\n'
-        '    seen: Set[str] = set()\n'
-        '    for entry in entries:\n'
-        '        if isinstance(entry, str) and entry not in seen:\n'
-        '            seen.add(entry)\n'
-        '            names.append(entry)\n'
-        '    return names\n'
-        '\n'
-        '\n'
-        'def _name_keys(names: List[str]) -> Dict[Tuple[str, ...], List[int]]:\n'
-        '    """Normalized key -> positions of the names with that key."""\n'
-        '    keys: Dict[Tuple[str, ...], List[int]] = {}\n'
-        '    for position, name in enumerate(names):\n'
-        '        key = tuple(normalize(name))\n'
-        '        if key:\n'
-        '            keys[key] = keys.get(key, []) + [position]\n'
-        '    return keys\n'
-        '\n'
-        '\n'
-        'def _add_alias_keys(keys: Dict[Tuple[str, ...], List[int]]) -> None:\n'
-        '    """Add the aliases of aliases.json as extra keys: \'hcm\' -> the \'ho chi minh\' names (in place)."""\n'
-        '    for table in ALIAS_TABLES:\n'
-        '        for alias, expansion in _CFG.get(table, {}).items():\n'
-        '            target = tuple(expansion.split())\n'
-        '            if target in keys:  # only aliases of names in this list\n'
-        '                alias_key = tuple(alias.split())\n'
-        '                keys[alias_key] = keys.get(alias_key, []) + keys[target]\n'
-        '\n'
-        '\n'
-        'def _word_trie(keys: Dict[Tuple[str, ...], List[int]]) -> TrieNode:\n'
-        '    """Word trie holding the given keys."""\n'
-        '    root = TrieNode()\n'
-        '    for key, positions in keys.items():\n'
-        '        _insert(root, key, positions)\n'
-        '    return root\n'
-        '\n'
-        '\n'
-        'def build_vocabulary(words: List[str]) -> Vocabulary:\n'
-        '    """Character trie holding the given words."""\n'
-        '    root = TrieNode()\n'
-        '    for position, word in enumerate(words):\n'
-        '        _insert(root, word, [position])\n'
-        '    return Vocabulary(list(words), set(words), root, {})\n'
-        '\n'
-        '\n'
-        'def build_index(db: Dict[str, List[str]]) -> Index:\n'
-        '    """Build the index for all three fields and keep it as the module cache."""\n'
-        '    global _cache\n'
-        '    if not isinstance(db, dict):\n'
-        '        db = {}\n'
-        '    fields: Dict[str, FieldIndex] = {}\n'
-        '    all_keys: List[Tuple[str, ...]] = []\n'
-        '    for field, db_key in FIELD_TO_KEY.items():\n'
-        '        names = _unique_names(db.get(db_key))\n'
-        '        keys = _name_keys(names)\n'
-        '        _add_alias_keys(keys)\n'
-        '        fields[field] = FieldIndex(_word_trie(keys), names)\n'
-        '        all_keys.extend(keys)\n'
-        '    _cache = Index(fields, build_vocabulary(_distinct_words(all_keys)))\n'
-        '    return _cache\n'
-        '\n'
-        '\n'
-        'def _distinct_words(keys: List[Tuple[str, ...]]) -> List[str]:\n'
-        '    """Every word of the keys once, in first-seen order."""\n'
-        '    words: List[str] = []\n'
-        '    seen: Set[str] = set()\n'
-        '    for key in keys:\n'
-        '        for word in key:\n'
-        '            if word not in seen:\n'
-        '                seen.add(word)\n'
-        '                words.append(word)\n'
-        '    return words\n'
-        '\n'
-        '\n'
-        '# -------------------------------------------------------------------- lookup\n'
-        '\n'
-        'def _near_words(vocabulary: Vocabulary, word: str) -> Dict[str, int]:\n'
-        '    """Vocabulary word -> distance, for the words within word_bound(word) edits of `word`."""\n'
-        '    found = find_near_words(vocabulary.trie, word, word_bound(word))\n'
-        '    return {vocabulary.words[position]: distance for position, distance in found.items()}\n'
-        '\n'
-        '\n'
-        'def _missing_space_edits(vocabulary: Vocabulary, word: str) -> List[SpaceEdit]:\n'
-        '    """Ways to cut `word` into two vocabulary words: \'namky\' -> \'nam ky\'."""\n'
-        '    edits = []\n'
-        '    for cut in range(1, len(word)):\n'
-        '        left, right = word[:cut], word[cut:]\n'
-        '        if left in vocabulary.word_set and right in vocabulary.word_set:\n'
-        '            edits.append(SpaceEdit((left, right), 1, SPACE_EDIT_COST))\n'
-        '    return edits\n'
-        '\n'
-        '\n'
-        'def _extra_space_edit(vocabulary: Vocabulary, word: str, next_word: str) -> Optional[SpaceEdit]:\n'
-        '    """`word` + `next_word` as one vocabulary word (\'kh oi\' -> \'khoi\'), or None."""\n'
-        '    joined = word + next_word\n'
-        '    if joined in vocabulary.word_set:\n'
-        '        return SpaceEdit((joined,), 2, SPACE_EDIT_COST)\n'
-        '    return None\n'
-        '\n'
-        '\n'
-        'def _cached_options(vocabulary: Vocabulary, word: str) -> WordOptions:\n'
-        '    """Options of `word` on its own, computed once and kept in the cache."""\n'
-        '    if word not in vocabulary.near_cache:\n'
-        '        if len(vocabulary.near_cache) >= NEAR_CACHE_SIZE:\n'
-        '            vocabulary.near_cache.clear()\n'
-        '        vocabulary.near_cache[word] = WordOptions(_near_words(vocabulary, word),\n'
-        '                                                  _missing_space_edits(vocabulary, word))\n'
-        '    return vocabulary.near_cache[word]\n'
-        '\n'
-        '\n'
-        'def _query_options(vocabulary: Vocabulary, words: List[str]) -> List[WordOptions]:\n'
-        '    """Options at every query position."""\n'
-        '    options = []\n'
-        '    for i, word in enumerate(words):\n'
-        '        word_options = _cached_options(vocabulary, word)\n'
-        '        extra = _extra_space_edit(vocabulary, word, words[i + 1]) if i + 1 < len(words) else None\n'
-        '        if extra is not None:  # new object: the cached options must not change\n'
-        '            word_options = WordOptions(word_options.near_words, word_options.space_edits + [extra])\n'
-        '        options.append(word_options)\n'
-        '    return options\n'
-        '\n'
-        '\n'
-        'def lookup(text: str, field: str, index: Optional[Index] = None) -> List[Tuple[str, int]]:\n'
-        '    """Return (entry, distance) for every entry within the edit bound of `text`, closest first."""\n'
-        '    index = index if index is not None else _cache\n'
-        '    if not isinstance(text, str) or not isinstance(field, str) or not isinstance(index, Index):\n'
-        '        return []\n'
-        '    if field not in index.fields or not text.split():\n'
-        '        return []\n'
-        '    target = index.fields[field]\n'
-        '    found = _find_names(target.trie, _query_options(index.vocabulary, text.split()), max_distance(text))\n'
-        '    ranked = sorted((distance, position) for position, distance in found.items())  # ties: database order\n'
-        '    return [(target.names[position], distance) for distance, position in ranked]\n'
-    )
+    FIELD_TO_KEY = {"province": "provinces", "ward": "wards", "street": "streets"}
+    ALIAS_TABLES = ("province_aliases", "token_aliases")  # alias -> normalized name
 
-    _SRC_PARSE = (
-        '"""Segmentation and pipeline (owner: person 3).\n'
-        '\n'
-        'parse(address, db) -> {"street": ..., "ward": ..., "province": ...}\n'
-        'Values are exact database strings, or None when nothing matches.\n'
-        '\n'
-        'Algorithm: dynamic programming over token positions. Fields are filled right\n'
-        'to left (province, then ward, then street). Every token is either inside a\n'
-        'matched span or skipped at a cost, and every field is either matched or left\n'
-        'empty (None) at a cost. The cheapest explanation of the whole address wins.\n'
-        'Weights and rules are written up in docs/parse_rules.md.\n'
-        '"""\n'
-        'from __future__ import annotations\n'
-        '\n'
-        'import re\n'
-        'import unicodedata\n'
-        'from typing import Callable, Dict, List, NamedTuple, Optional, Sequence, Tuple\n'
-        '\n'
-        'from src import lookup as lookup_mod\n'
-        'from src.normalize import normalize, normalize_parts, prefix_hints, strip_accents\n'
-        '\n'
-        'LookupFn = Callable[[str, str], List[Tuple[str, int]]]\n'
-        'Result = Dict[str, Optional[str]]\n'
-        '\n'
-        'FIELDS = ("province", "ward", "street")  # fill order: right to left\n'
-        'FIELD_TO_KEY = {"province": "provinces", "ward": "wards", "street": "streets"}\n'
-        '\n'
-        '# ------------------------------------------------------------------ weights\n'
-        '# Cost unit: 1.0 = one token the parser cannot explain. Lower total cost wins.\n'
-        'SKIP = 1.0             # unexplained token right of the street (between or after fields)\n'
-        'LEAD_SKIP = 0.25       # unexplained token left of the street (alley, building names)\n'
-        'DIST_WEIGHT = 0.6      # per edit reported by lookup()\n'
-        'MAX_REL_DIST = 0.3     # hits with distance / len(span) above this are ignored\n'
-        'CROSS_PART = 1.0       # per comma boundary inside one span\n'
-        'HINT_MISMATCH = 0.75   # span sits in a part whose prefix names another field\n'
-        'NULL_COST = {"province": 2.5, "ward": 2.0, "street": 1.5}\n'
-        '\n'
-        'PROVINCE_TAIL = 2      # at most this many unexplained tokens after the province\n'
-        'DEFAULT_MAX_SPAN = 8   # longest span tried when the database is unknown\n'
-        'SPAN_CAP = 10          # never try spans longer than this\n'
-        '\n'
-        '_WORD = re.compile(r"\\w+")\n'
-        '\n'
-        '\n'
-        'class Segment(NamedTuple):\n'
-        '    """One field matched to tokens[start:end]."""\n'
-        '\n'
-        '    field: str\n'
-        '    start: int\n'
-        '    end: int\n'
-        '    entry: str\n'
-        '    distance: int\n'
-        '    cost: float\n'
-        '\n'
-        '\n'
-        '# ------------------------------------------------------------- index cache\n'
-        '# The only global state: the database the lookup index was built for, and\n'
-        '# the longest normalized name per field (limits the spans tried).\n'
-        '_index_db: Optional[Dict[str, List[str]]] = None\n'
-        '_max_span: Dict[str, int] = {}\n'
-        '\n'
-        '\n'
-        'def _ensure_index(db: Dict[str, List[str]]) -> None:\n'
-        '    """Build the lookup index once per database object."""\n'
-        '    global _index_db, _max_span\n'
-        '    if _index_db is not db:  # holding the reference means a freed id cannot be reused\n'
-        '        lookup_mod.build_index(db)\n'
-        '        _max_span = {\n'
-        '            field: min(SPAN_CAP, max((len(normalize(e)) for e in db.get(key, [])), default=1))\n'
-        '            for field, key in FIELD_TO_KEY.items()\n'
-        '        }\n'
-        '        _index_db = db\n'
-        '\n'
-        '\n'
-        '# --------------------------------------------------------------- tie-break\n'
-        '\n'
-        'def _words(text: str) -> List[str]:\n'
-        '    """Accented lowercase words, used only to compare candidates with the raw input."""\n'
-        '    return _WORD.findall(unicodedata.normalize("NFC", text).casefold())\n'
-        '\n'
-        '\n'
-        'def _share(words: List[str], pool: set) -> float:\n'
-        '    """Fraction of words found in pool."""\n'
-        '    return sum(w in pool for w in words) / len(words) if words else 0.0\n'
-        '\n'
-        '\n'
-        'def _tie_break(entries: List[str], raw: str) -> str:\n'
-        '    """Among entries at the same distance, prefer the one whose words the raw input contains.\n'
-        '\n'
-        '    Keys, in order: share of accented words found, share of accent-free words\n'
-        '    found, fewer words.\n'
-        '    """\n'
-        '    if len(entries) == 1 or not raw:\n'
-        '        return entries[0]\n'
-        '    raw_words = _words(raw)\n'
-        '    accented, bare = set(raw_words), {strip_accents(w) for w in raw_words}\n'
-        '\n'
-        '    def key(entry: str) -> Tuple[float, float, int]:\n'
-        '        words = _words(entry)\n'
-        '        return (-_share(words, accented), -_share([strip_accents(w) for w in words], bare), len(words))\n'
-        '\n'
-        '    return min(entries, key=key)  # min() keeps the first entry among equal keys\n'
-        '\n'
-        '\n'
-        'def _best_hit(text: str, field: str, lookup: LookupFn, raw: str) -> Optional[Tuple[str, int]]:\n'
-        '    """Closest acceptable (entry, distance) for one span, or None."""\n'
-        '    hits = [h for h in (lookup(text, field) or []) if isinstance(h, (tuple, list)) and len(h) == 2]\n'
-        '    if not hits:\n'
-        '        return None\n'
-        '    dist = min(int(d) for _, d in hits)\n'
-        '    if dist > MAX_REL_DIST * len(text):\n'
-        '        return None\n'
-        '    return _tie_break([e for e, d in hits if int(d) == dist], raw), dist\n'
-        '\n'
-        '\n'
-        '# --------------------------------------------------------------------- DP\n'
-        '\n'
-        'def segment(\n'
-        '    tokens: Sequence[str],\n'
-        '    lookup: LookupFn,\n'
-        '    part_of: Optional[Sequence[int]] = None,\n'
-        '    hints: Optional[Sequence[Optional[str]]] = None,\n'
-        '    raw: str = "",\n'
-        '    max_span: Optional[Dict[str, int]] = None,\n'
-        ') -> Tuple[List[Segment], float]:\n'
-        '    """Return the cheapest segmentation (matched segments, total cost).\n'
-        '\n'
-        '    part_of[k] is the comma-part index of tokens[k]; hints[p] is the field named\n'
-        '    by the prefix removed from part p (from normalize.prefix_hints).\n'
-        '    """\n'
-        '    n = len(tokens)\n'
-        '    if part_of is None or len(part_of) != n:\n'
-        '        part_of = [0] * n\n'
-        '    spans = max_span or {}\n'
-        '    memo: Dict[Tuple[str, str], Optional[Tuple[str, int]]] = {}\n'
-        '\n'
-        '    def hit(i: int, j: int, field: str) -> Optional[Tuple[str, int]]:\n'
-        '        text = " ".join(tokens[i:j])\n'
-        '        key = (text, field)\n'
-        '        if key not in memo:\n'
-        '            memo[key] = _best_hit(text, field, lookup, raw)\n'
-        '        return memo[key]\n'
-        '\n'
-        '    def match_cost(i: int, j: int, field: str, dist: int) -> float:\n'
-        '        cost = DIST_WEIGHT * dist + CROSS_PART * (part_of[j - 1] - part_of[i])\n'
-        '        p = part_of[i]\n'
-        '        if hints and p == part_of[j - 1] and p < len(hints) and hints[p] not in (None, field):\n'
-        '            cost += HINT_MISMATCH\n'
-        '        return cost\n'
-        '\n'
-        '    nf = len(FIELDS)\n'
-        '    inf = float("inf")\n'
-        '    # cost[f][j]: cheapest way to explain tokens[:j] when fields f.. are still open\n'
-        '    cost = [[inf] * (n + 1) for _ in range(nf + 1)]\n'
-        '    back: List[List[tuple]] = [[()] * (n + 1) for _ in range(nf + 1)]\n'
-        '    for j in range(n + 1):\n'
-        '        cost[nf][j] = LEAD_SKIP * j\n'
-        '    for f in range(nf - 1, -1, -1):\n'
-        '        field = FIELDS[f]\n'
-        '        limit = spans.get(field, DEFAULT_MAX_SPAN)\n'
-        '        for j in range(n + 1):\n'
-        '            best, choice = inf, ()\n'
-        '            first = j if (f == 0 and n - j > PROVINCE_TAIL) else max(0, j - limit)\n'
-        '            for i in range(first, j):  # longest span first wins ties\n'
-        '                h = hit(i, j, field)\n'
-        '                if h is not None:\n'
-        '                    c = cost[f + 1][i] + match_cost(i, j, field, h[1])\n'
-        '                    if c < best:\n'
-        '                        best, choice = c, ("match", i, h[0], h[1])\n'
-        '            c = cost[f + 1][j] + NULL_COST[field]\n'
-        '            if c < best:\n'
-        '                best, choice = c, ("null",)\n'
-        '            if j > 0 and cost[f][j - 1] + SKIP < best:\n'
-        '                best, choice = cost[f][j - 1] + SKIP, ("skip",)\n'
-        '            cost[f][j], back[f][j] = best, choice\n'
-        '\n'
-        '    segments: List[Segment] = []\n'
-        '    f, j = 0, n\n'
-        '    while f < nf:\n'
-        '        choice = back[f][j]\n'
-        '        if choice[0] == "match":\n'
-        '            _, i, entry, dist = choice\n'
-        '            segments.append(Segment(FIELDS[f], i, j, entry, dist, match_cost(i, j, FIELDS[f], dist)))\n'
-        '            f, j = f + 1, i\n'
-        '        elif choice[0] == "null":\n'
-        '            f += 1\n'
-        '        else:\n'
-        '            j -= 1\n'
-        '    return segments, cost[0][n]\n'
-        '\n'
-        '\n'
-        'def _to_result(segments: List[Segment]) -> Result:\n'
-        '    """Turn matched segments into the output dict."""\n'
-        '    result: Result = {"street": None, "ward": None, "province": None}\n'
-        '    for s in segments:\n'
-        '        result[s.field] = s.entry\n'
-        '    return result\n'
-        '\n'
-        '\n'
-        'def parse_tokens(tokens: Sequence[str], lookup: LookupFn, **context) -> Result:\n'
-        '    """Core logic on normalized tokens, testable with a fake lookup (context: see segment())."""\n'
-        '    return _to_result(segment(tokens, lookup, **context)[0])\n'
-        '\n'
-        '\n'
-        '# --------------------------------------------------------------- pipeline\n'
-        '\n'
-        'def _prepare(address: str) -> Dict[str, object]:\n'
-        '    """Normalize the address and collect what segment() needs."""\n'
-        '    parts = normalize_parts(address)\n'
-        '    hints: Optional[List[Optional[str]]] = prefix_hints(address)\n'
-        '    if len(hints) != len(parts):\n'
-        '        hints = None\n'
-        '    tokens = [t for part in parts for t in part]\n'
-        '    part_of = [p for p, part in enumerate(parts) for _ in part]\n'
-        '    return {"tokens": tokens, "parts": parts, "part_of": part_of, "hints": hints}\n'
-        '\n'
-        '\n'
-        'def explain(address: str, db: Dict[str, List[str]]) -> Dict[str, object]:\n'
-        '    """Parse with full detail (tokens, hints, chosen spans, cost), for evaluate.py traces."""\n'
-        '    _ensure_index(db)\n'
-        '    prep = _prepare(address)\n'
-        '    segments, total = segment(prep["tokens"], lookup_mod.lookup, part_of=prep["part_of"],\n'
-        '                              hints=prep["hints"], raw=address, max_span=_max_span)\n'
-        '    tokens = prep["tokens"]\n'
-        '    prep["segments"] = [dict(s._asdict(), span=" ".join(tokens[s.start:s.end])) for s in segments]\n'
-        '    prep["cost"] = total\n'
-        '    prep["result"] = _to_result(segments)\n'
-        '    return prep\n'
-        '\n'
-        '\n'
-        'def parse(address: str, db: Dict[str, List[str]]) -> Result:\n'
-        '    """Parse one address against the database; never raises."""\n'
-        '    try:\n'
-        '        if not isinstance(address, str):\n'
-        '            return _to_result([])\n'
-        '        return explain(address, db)["result"]  # type: ignore[return-value]\n'
-        '    except Exception:  # rule: never raise on bad input\n'
-        '        return _to_result([])\n'
-    )
+    # lookup limits
+    MAX_DISTANCE = 3          # edits allowed in a whole name
+    CHARS_PER_EDIT = 4        # one edit per 4 query characters, spaces included
+    LONG_WORD = 6             # words this long may take 2 edits, shorter ones 1
+    SPACE_EDIT_COST = 1       # a missing or an extra space
+    NEAR_CACHE_SIZE = 100000  # the near-word cache is emptied at this size
 
+    # segmentation weights; cost unit: 1.0 = one token the parser cannot explain
+    FIELDS = ("province", "ward", "street")  # fill order: right to left
+    SKIP = 1.0             # unexplained token right of the street
+    LEAD_SKIP = 0.25       # unexplained token left of the street
+    DIST_WEIGHT = 0.6      # per edit reported by lookup
+    MAX_REL_DIST = 0.3     # hits with distance / len(span) above this are ignored
+    CROSS_PART = 1.0       # per comma boundary inside one span
+    HINT_MISMATCH = 0.75   # span sits in a part whose prefix names another field
+    NULL_COST = {"province": 2.5, "ward": 2.0, "street": 1.5}
+    PROVINCE_TAIL = 2      # at most this many unexplained tokens after the province
+    DEFAULT_MAX_SPAN = 8   # longest span tried when the database is unknown
+    SPAN_CAP = 10          # never try spans longer than this
+    _WORD = re.compile(r"\w+")
+
+    # ---------------------------------------------------------------- types
+    class TrieNode:
+        __slots__ = ("children", "entries", "shortest_key", "longest_key")
+
+        def __init__(self):
+            self.children = {}                # next letter or word -> node
+            self.entries = []                 # positions of the keys that end here
+            self.shortest_key = math.inf      # shortest key passing through here
+            self.longest_key = 0              # longest key passing through here
+
+    SpaceEdit = namedtuple("SpaceEdit", "name_words query_words_used cost")
+    WordOptions = namedtuple("WordOptions", "near_words space_edits")
+    Vocabulary = namedtuple("Vocabulary", "words word_set trie near_cache")
+    FieldIndex = namedtuple("FieldIndex", "trie names")
+    Index = namedtuple("Index", "fields vocabulary")
+    Segment = namedtuple("Segment", "field start end entry distance cost")
+
+    # ------------------------------------------------------ preparation
     def __init__(
         self,
         list_province: list[str],
@@ -947,61 +209,604 @@ class Solution:
         self.list_ward = list_ward
         self.list_street = list_street
 
-        self._load_modules()
+        # write your preprocess here, add more method if needed
         self.db = {
-            "provinces": self._clean(list_province),
-            "wards": self._clean(list_ward),
-            "streets": self._clean(list_street),
+            "provinces": self._clean_list(list_province),
+            "wards": self._clean_list(list_ward),
+            "streets": self._clean_list(list_street),
         }
-        self._parse("", self.db)
+        self._setup_normalizer()
+        self._index = None
+        self._index_db = None
+        self._max_span = {}
+        self._parse("")  # builds the index once, so the first timed call is fast
 
     @staticmethod
-    def _clean(values):
+    def _clean_list(values):
+        """Strip, drop blanks / non-strings / duplicates, keep first-seen order."""
         seen = set()
         out = []
         for v in values:
             if not isinstance(v, str):
                 continue
-            s = v.strip().lstrip("\ufeff").strip()
+            s = v.strip().lstrip("﻿").strip()
             if s and s not in seen:
                 seen.add(s)
                 out.append(s)
         return out
 
-    def _load_modules(self):
-        names = ("src", "src.normalize", "src.lookup", "src.parse")
-        saved = {n: sys.modules.get(n) for n in names}
-        try:
-            pkg = types.ModuleType("src")
-            pkg.__path__ = []
-            sys.modules["src"] = pkg
-            for short, source in (
-                ("normalize", self._SRC_NORMALIZE),
-                ("lookup", self._SRC_LOOKUP),
-                ("parse", self._SRC_PARSE),
-            ):
-                mod = types.ModuleType("src." + short)
-                mod.__package__ = "src"
-                if short == "normalize":
-                    mod._ALIASES_JSON = self._ALIASES_JSON
-                sys.modules["src." + short] = mod
-                setattr(pkg, short, mod)
-                exec(compile(source, "<src/%s.py>" % short, "exec"), mod.__dict__)
-            self._parse = sys.modules["src.parse"].parse
-        finally:
-            for n, old in saved.items():
-                if old is None:
-                    sys.modules.pop(n, None)
-                else:
-                    sys.modules[n] = old
+    def _setup_normalizer(self):
+        """Tables derived from the vocabulary."""
+        cfg = self._CFG
+        self._bare_cache = {}
+        self._ALLEY = {self._cfg_words(w) for w in cfg["alley_prefixes"]}
+        self._NEED_ACCENT = {self._cfg_words(w) for w in cfg["accent_required"]}
+        # bare tuple -> (hint field, allowed accented spellings, is_alley)
+        self._PREFIX = {}
+        for field, names in cfg["prefixes"].items():
+            for w in names:
+                acc = self._cfg_words(w)
+                key = tuple(self._bare(x) for x in acc)
+                entry = self._PREFIX.setdefault(key, (field, set(), acc in self._ALLEY))
+                entry[1].add(acc)
+        self._MAX_PREFIX = max(len(k) for k in self._PREFIX)
+        self._MID = {self._cfg_words(w) for w in cfg["mid_part_prefixes"]}
+        self._GLUED = set(cfg["glued_prefixes"])
+        self._DIGIT_GLUED = re.compile(
+            r"(%s)(\d+)" % "|".join(sorted(cfg["digit_glued_prefixes"], key=len, reverse=True)))
+        self._COUNTRY = [tuple(self._bare(x) for x in w.split()) for w in cfg["country_suffixes"]]
+        self._PROVINCE_ALIAS = {tuple(k.split()): v.split() for k, v in cfg["province_aliases"].items()}
+        self._TOKEN_ALIAS = {k: v.split() for k, v in cfg["token_aliases"].items()}
+        self._DATE = {k: v.split() for k, v in cfg["date_streets"].items()}
+        self._VARIANT = cfg["variants"]
+
+    # ------------------------------------------------------ normalization
+    @staticmethod
+    def _strip_accents(text):
+        """Remove Vietnamese diacritics; 'đ' is mapped by hand."""
+        text = text.replace("đ", "d").replace("Đ", "D")
+        text = unicodedata.normalize("NFD", text)
+        return "".join(c for c in text if unicodedata.category(c) != "Mn")
+
+    def _bare(self, word):
+        """Lowercase, accent-free form of one word (cached)."""
+        out = self._bare_cache.get(word)
+        if out is None:
+            if len(self._bare_cache) >= self._BARE_CACHE_SIZE:
+                self._bare_cache.clear()
+            out = self._bare_cache[word] = self._strip_accents(word).lower()
+        return out
+
+    @staticmethod
+    def _cfg_words(entry):
+        return tuple(entry.lower().split())
+
+    def _split_glued(self, word, first):
+        """Split glued words in original case: PhườngTuần, TPĐà, TQuảng, Tlong."""
+        pieces = []
+        start = 0
+        for k in range(1, len(word)):
+            if word[k].isupper() and word[k - 1].islower():  # lower -> UPPER boundary
+                # a one-letter left piece (hCáy, gNãi) is a typo unless it is a glued
+                # prefix letter opening the part (TQuảng)
+                if k - start == 1 and not (first and not pieces and self._bare(word[start]) in self._GLUED):
+                    continue
+                pieces.append(word[start:k])
+                start = k
+        pieces.append(word[start:])
+        out = []
+        for p in pieces:
+            k = next((i for i, c in enumerate(p) if c.islower()), -1)
+            # run of capitals then lowercase: the last capital starts the next word (TPĐà, PBồ)
+            if (k >= 2 and p[:k - 1].isalpha() and self._bare(p[:k - 1]) in self._GLUED
+                    and not (k == 2 and self._bare(p[0]).lower() == self._bare(p[1]).lower())):  # TTiêm, HHóa: doubled letter
+                out.extend((p[:k - 1], p[k - 1:]))
+            else:
+                out.append(p)
+        if first and len(out) == 1:
+            w = out[0]
+            s = self._bare(w)
+            # 'Tlong': capital + prefix letter + a consonant cluster no Vietnamese word starts with
+            if (len(s) >= 3 and w[0].isupper() and w[1:].islower() and s[0] in "thxpq"
+                    and s[1] in self._CONSONANTS and s[:2] not in self._DIGRAPH and s[:2] not in self._GLUED
+                    and s not in self._TOKEN_ALIAS and (s,) not in self._PROVINCE_ALIAS):
+                out = [w[0], w[1:]]
+        return out
+
+    def _tokenize(self, part):
+        """Turn one comma-separated part into tokens (accented, bare, followed by a dot)."""
+        toks = []
+        for m in self._TOKEN.finditer(part):
+            w = m.group(0)
+            dotted = w.endswith(".")
+            if dotted:
+                w = w[:-1]
+            if ("-" in w or "/" in w) and not any(c.isdigit() for c in w):
+                subs = re.split(r"[/-]", w)  # Việt-Trung -> two words
+            else:
+                subs = [w]
+            for si, sub in enumerate(subs):
+                pieces = self._split_glued(sub, first=not toks)
+                for pi, p in enumerate(pieces):
+                    last = si == len(subs) - 1 and pi == len(pieces) - 1
+                    acc = p.lower()
+                    toks.append((acc, self._bare(acc), dotted and last))
+        if toks:  # P3, Q1, KP2 at the start of a part
+            m = self._DIGIT_GLUED.fullmatch(toks[0][1])
+            if m:
+                toks[0:1] = [(m.group(1), m.group(1), False), (m.group(2), m.group(2), toks[0][2])]
+        return toks
+
+    def _match_prefix(self, toks, i, at_start):
+        """Return (length, field, is_alley) if a prefix begins at toks[i], else None."""
+        for n in range(min(self._MAX_PREFIX, len(toks) - i), 0, -1):
+            window = toks[i:i + n]
+            entry = self._PREFIX.get(tuple(t[1] for t in window))
+            if entry is None:
+                continue
+            acc = tuple(t[0] for t in window)
+            bare = tuple(t[1] for t in window)
+            if acc != bare and acc not in entry[1]:
+                continue  # accented, but not the prefix spelling: phương, quản, ...
+            if acc == bare and bare in self._NEED_ACCENT:
+                continue  # 'to' may be a name (Tô Hiệu); only 'tổ' is a prefix
+            if not at_start and not (n == 1 and window[0][2]) and acc not in self._MID:
+                continue  # mid-part: only dotted single words or safe long forms
+            return n, entry[0], entry[2]
+        return None
+
+    def _clean_part(self, toks):
+        """Strip prefixes and house numbers; expand date streets. Returns (tokens, hint)."""
+        n = len(toks)
+        i = 0
+        hint = None
+        alley = False
+        street_prefix = False
+        while i < n:
+            m = self._match_prefix(toks, i, True)
+            if (m and i > 0 and hint is not None and m[0] == 1 and len(toks[i][1]) == 1
+                    and not toks[i][2]):
+                m = None  # chained one-letter prefix needs a dot: 'Thành phố H Chí Minh'
+            if m and i + m[0] < n:  # always keep at least one token
+                hint = hint or m[1]
+                alley = alley or m[2]
+                street_prefix = street_prefix or (m[1] == "street" and not m[2])
+                i += m[0]
+                continue
+            bare = toks[i][1]
+            if alley and bare == "so" and i + 2 < n and self._NUMBER.fullmatch(toks[i + 1][1]):
+                i += 2  # 'Ngõ Số 177 ...': alley number written with 'số'
+                continue
+            admin = hint in ("ward", "district", "province")  # 'Phường 12': number is the name
+            if not admin and self._NUMBER.fullmatch(bare) and i + 1 < n and toks[i + 1][1] != "thang":
+                i += 1  # house / alley number; '2 Tháng 9' is kept
+                if i + 1 < n and len(toks[i][1]) == 1 and toks[i][1].isalpha() and (toks[i][1],) not in self._PREFIX:
+                    i += 1  # '74/59 B Đường ...'
+                continue
+            break
+        out = []
+        j = i
+        while j < n:
+            m = self._match_prefix(toks, j, False) if j > i else None
+            if m:
+                j += m[0]
+                continue
+            bare = toks[j][1]
+            if j == i and bare in self._DATE and (street_prefix or n - i == 1) and not alley:
+                out.extend(self._DATE[bare])
+            elif bare in self._TOKEN_ALIAS:
+                out.extend(self._TOKEN_ALIAS[bare])
+            elif self._QL_DIGIT.fullmatch(bare):
+                out.extend(["quoc", "lo", self._QL_DIGIT.fullmatch(bare).group(1)])
+            else:
+                out.append(bare)
+            j += 1
+        return out, hint
+
+    def _drop_country(self, parts):
+        """Remove a trailing 'Việt Nam' / 'VN' from the last part (in place)."""
+        if not parts:
+            return
+        last = parts[-1]
+        for suffix in self._COUNTRY:
+            k = len(suffix)
+            if len(last) >= k and tuple(last[-k:]) == suffix:
+                del last[-k:]
+                return
+
+    def _expand_provinces(self, parts):
+        """Expand province abbreviations (HCM, HN, DN, SG) at the end of a part (in place)."""
+        for idx, toks in enumerate(parts):
+            for k in (2, 1):
+                if len(toks) < k:
+                    continue
+                repl = self._PROVINCE_ALIAS.get(tuple(toks[-k:]))
+                if repl is not None and (idx == len(parts) - 1 or len(toks) == k):
+                    parts[idx] = toks[:-k] + repl
+                    break
+
+    def _normalize_parts(self, text):
+        """Full pipeline; returns (tokens, prefix hint) for every non-empty part."""
+        if not text:
+            return []
+        text = unicodedata.normalize("NFC", text).replace("_", " ")
+        cleaned = []
+        for raw in self._SEPARATORS.split(text):
+            toks = self._tokenize(raw)
+            if toks:
+                cleaned.append(self._clean_part(toks))
+        parts = [c[0] for c in cleaned]
+        self._drop_country(parts)
+        self._expand_provinces(parts)
+        result = []
+        for toks, (_, hint) in zip(parts, cleaned):
+            toks = [self._VARIANT.get(t, t) for t in toks]
+            if toks:
+                result.append((toks, hint))
+        return result
+
+    def _normalize(self, text):
+        """Lowercase, accent-free tokens without house number or admin prefixes."""
+        return [t for toks, _ in self._normalize_parts(text) for t in toks]
+
+    # ------------------------------------------------------ lookup (trie)
+    def _max_distance(self, text):
+        """Edits allowed for a whole query: one per CHARS_PER_EDIT characters, at most MAX_DISTANCE."""
+        return min(self.MAX_DISTANCE, len(text) // self.CHARS_PER_EDIT)
+
+    def _word_bound(self, word):
+        """Edits allowed inside one query word."""
+        if any(c.isdigit() for c in word):
+            return 0  # 'so 8' must never become 'so 9'
+        if len(word) >= self.LONG_WORD:
+            return 2
+        return 1
+
+    def _insert(self, root, key, entries):
+        """Add `key` to the trie and attach `entries` to its last node."""
+        node = root
+        for symbol in key:
+            if symbol not in node.children:
+                node.children[symbol] = self.TrieNode()
+            node = node.children[symbol]
+            node.shortest_key = min(node.shortest_key, len(key))
+            node.longest_key = max(node.longest_key, len(key))
+        for entry in entries:
+            if entry not in node.entries:
+                node.entries.append(entry)
+
+    @staticmethod
+    def _keep_smaller(found, entry, distance):
+        """Store `distance` for `entry` unless a smaller one is stored already."""
+        if entry not in found or distance < found[entry]:
+            found[entry] = distance
+
+    @staticmethod
+    def _next_row(query, letter, previous_letter, row_above, row_two_above):
+        """Edit-distance row after adding `letter` to the key (insert, delete, replace, swap)."""
+        row = [row_above[0] + 1]
+        for j in range(1, len(query) + 1):
+            replace = row_above[j - 1] if query[j - 1] == letter else row_above[j - 1] + 1
+            delete = row_above[j] + 1  # `letter` is extra in the key
+            insert = row[j - 1] + 1    # query[j - 1] is missing from the key
+            best = min(replace, delete, insert)
+            if row_two_above and j >= 2 and query[j - 1] == previous_letter and query[j - 2] == letter:
+                best = min(best, row_two_above[j - 2] + 1)  # swap: 'thoung' -> 'thuong'
+            row.append(best)
+        return row
+
+    def _find_near_words(self, root, word, bound):
+        """Return {vocabulary position: distance} for every key within `bound` edits of `word`."""
+        found = {}
+
+        def visit(node, letter, previous_letter, row_above, row_two_above):
+            if node.shortest_key > len(word) + bound or node.longest_key < len(word) - bound:
+                return  # every key below is too long or too short
+            row = self._next_row(word, letter, previous_letter, row_above, row_two_above)
+            if row[-1] <= bound:
+                for entry in node.entries:
+                    self._keep_smaller(found, entry, row[-1])
+            if min(row) > bound:
+                return  # longer keys cannot do better than this row
+            for next_letter, child in node.children.items():
+                visit(child, next_letter, letter, row, row_above)
+
+        first_row = list(range(len(word) + 1))  # empty key against word[:j]
+        for letter, child in root.children.items():
+            visit(child, letter, None, first_row, None)
+        return found
+
+    @staticmethod
+    def _follow(node, words):
+        """Node reached by following `words` from `node`, or None."""
+        for word in words:
+            if word not in node.children:
+                return None
+            node = node.children[word]
+        return node
+
+    @staticmethod
+    def _matching_children(node, near_words):
+        """(child, distance) for every near word that is a child of `node`."""
+        if len(node.children) < len(near_words):  # loop over the smaller side
+            return [(child, near_words[w]) for w, child in node.children.items() if w in near_words]
+        return [(node.children[w], d) for w, d in near_words.items() if w in node.children]
+
+    def _find_names(self, root, options, bound):
+        """Return {name position: distance} for names the query can be read as within `bound` edits."""
+        found = {}
+
+        def visit(node, position, spent):
+            if position == len(options):  # every query word is read
+                for entry in node.entries:
+                    self._keep_smaller(found, entry, spent)
+                return
+            for child, distance in self._matching_children(node, options[position].near_words):
+                if spent + distance <= bound:
+                    visit(child, position + 1, spent + distance)
+            for edit in options[position].space_edits:
+                child = self._follow(node, edit.name_words)
+                if child is not None and spent + edit.cost <= bound:
+                    visit(child, position + edit.query_words_used, spent + edit.cost)
+
+        visit(root, 0, 0)
+        return found
+
+    @staticmethod
+    def _unique_names(entries):
+        """Strings of a database list, duplicates dropped, order kept."""
+        if not isinstance(entries, (list, tuple)):
+            return []
+        names = []
+        seen = set()
+        for entry in entries:
+            if isinstance(entry, str) and entry not in seen:
+                seen.add(entry)
+                names.append(entry)
+        return names
+
+    def _name_keys(self, names):
+        """Normalized key -> positions of the names with that key."""
+        keys = {}
+        for position, name in enumerate(names):
+            key = tuple(self._normalize(name))
+            if key:
+                keys[key] = keys.get(key, []) + [position]
+        return keys
+
+    def _add_alias_keys(self, keys):
+        """Add the aliases as extra keys: 'hcm' -> the 'ho chi minh' names (in place)."""
+        for table in self.ALIAS_TABLES:
+            for alias, expansion in self._CFG.get(table, {}).items():
+                target = tuple(expansion.split())
+                if target in keys:  # only aliases of names in this list
+                    alias_key = tuple(alias.split())
+                    keys[alias_key] = keys.get(alias_key, []) + keys[target]
+
+    def _word_trie(self, keys):
+        """Word trie holding the given keys."""
+        root = self.TrieNode()
+        for key, positions in keys.items():
+            self._insert(root, key, positions)
+        return root
+
+    def _build_vocabulary(self, words):
+        """Character trie holding the given words."""
+        root = self.TrieNode()
+        for position, word in enumerate(words):
+            self._insert(root, word, [position])
+        return self.Vocabulary(list(words), set(words), root, {})
+
+    @staticmethod
+    def _distinct_words(keys):
+        """Every word of the keys once, in first-seen order."""
+        words = []
+        seen = set()
+        for key in keys:
+            for word in key:
+                if word not in seen:
+                    seen.add(word)
+                    words.append(word)
+        return words
+
+    def _build_index(self, db):
+        """Build the index for all three fields and keep it."""
+        if not isinstance(db, dict):
+            db = {}
+        fields = {}
+        all_keys = []
+        for field, db_key in self.FIELD_TO_KEY.items():
+            names = self._unique_names(db.get(db_key))
+            keys = self._name_keys(names)
+            self._add_alias_keys(keys)
+            fields[field] = self.FieldIndex(self._word_trie(keys), names)
+            all_keys.extend(keys)
+        self._index = self.Index(fields, self._build_vocabulary(self._distinct_words(all_keys)))
+        return self._index
+
+    def _near_words(self, vocabulary, word):
+        """Vocabulary word -> distance, for the words within word bound of `word`."""
+        found = self._find_near_words(vocabulary.trie, word, self._word_bound(word))
+        return {vocabulary.words[position]: distance for position, distance in found.items()}
+
+    def _missing_space_edits(self, vocabulary, word):
+        """Ways to cut `word` into two vocabulary words: 'namky' -> 'nam ky'."""
+        edits = []
+        for cut in range(1, len(word)):
+            left, right = word[:cut], word[cut:]
+            if left in vocabulary.word_set and right in vocabulary.word_set:
+                edits.append(self.SpaceEdit((left, right), 1, self.SPACE_EDIT_COST))
+        return edits
+
+    def _extra_space_edit(self, vocabulary, word, next_word):
+        """`word` + `next_word` as one vocabulary word ('kh oi' -> 'khoi'), or None."""
+        joined = word + next_word
+        if joined in vocabulary.word_set:
+            return self.SpaceEdit((joined,), 2, self.SPACE_EDIT_COST)
+        return None
+
+    def _cached_options(self, vocabulary, word):
+        """Options of `word` on its own, computed once and kept in the cache."""
+        if word not in vocabulary.near_cache:
+            if len(vocabulary.near_cache) >= self.NEAR_CACHE_SIZE:
+                vocabulary.near_cache.clear()
+            vocabulary.near_cache[word] = self.WordOptions(self._near_words(vocabulary, word),
+                                                           self._missing_space_edits(vocabulary, word))
+        return vocabulary.near_cache[word]
+
+    def _query_options(self, vocabulary, words):
+        """Options at every query position."""
+        options = []
+        for i, word in enumerate(words):
+            word_options = self._cached_options(vocabulary, word)
+            extra = self._extra_space_edit(vocabulary, word, words[i + 1]) if i + 1 < len(words) else None
+            if extra is not None:  # new object: the cached options must not change
+                word_options = self.WordOptions(word_options.near_words, word_options.space_edits + [extra])
+            options.append(word_options)
+        return options
+
+    def _lookup(self, text, field):
+        """Return (entry, distance) for every entry within the edit bound of `text`, closest first."""
+        index = self._index
+        if not isinstance(text, str) or not isinstance(field, str) or not isinstance(index, self.Index):
+            return []
+        if field not in index.fields or not text.split():
+            return []
+        target = index.fields[field]
+        found = self._find_names(target.trie, self._query_options(index.vocabulary, text.split()),
+                                 self._max_distance(text))
+        ranked = sorted((distance, position) for position, distance in found.items())  # ties: database order
+        return [(target.names[position], distance) for distance, position in ranked]
+
+    # ------------------------------------------------------ segmentation
+    def _ensure_index(self, db):
+        """Build the lookup index once per database object."""
+        if self._index_db is not db:
+            self._build_index(db)
+            self._max_span = {
+                field: min(self.SPAN_CAP, max((len(self._normalize(e)) for e in db.get(key, [])), default=1))
+                for field, key in self.FIELD_TO_KEY.items()
+            }
+            self._index_db = db
+
+    def _raw_words(self, text):
+        """Accented lowercase words, used only to compare candidates with the raw input."""
+        return self._WORD.findall(unicodedata.normalize("NFC", text).casefold())
+
+    @staticmethod
+    def _share(words, pool):
+        """Fraction of words found in pool."""
+        return sum(w in pool for w in words) / len(words) if words else 0.0
+
+    def _tie_break(self, entries, raw):
+        """Among entries at the same distance, prefer the one whose words the raw input contains."""
+        if len(entries) == 1 or not raw:
+            return entries[0]
+        raw_words = self._raw_words(raw)
+        accented, bare = set(raw_words), {self._strip_accents(w) for w in raw_words}
+
+        def key(entry):
+            words = self._raw_words(entry)
+            return (-self._share(words, accented),
+                    -self._share([self._strip_accents(w) for w in words], bare), len(words))
+
+        return min(entries, key=key)  # min() keeps the first entry among equal keys
+
+    def _best_hit(self, text, field, raw):
+        """Closest acceptable (entry, distance) for one span, or None."""
+        hits = [h for h in (self._lookup(text, field) or []) if isinstance(h, (tuple, list)) and len(h) == 2]
+        if not hits:
+            return None
+        dist = min(int(d) for _, d in hits)
+        if dist > self.MAX_REL_DIST * len(text):
+            return None
+        return self._tie_break([e for e, d in hits if int(d) == dist], raw), dist
+
+    def _segment(self, tokens, part_of, hints, raw, max_span):
+        """Cheapest segmentation: the matched segments (dynamic programming over token positions)."""
+        n = len(tokens)
+        if part_of is None or len(part_of) != n:
+            part_of = [0] * n
+        spans = max_span or {}
+        memo = {}
+
+        def hit(i, j, field):
+            text = " ".join(tokens[i:j])
+            key = (text, field)
+            if key not in memo:
+                memo[key] = self._best_hit(text, field, raw)
+            return memo[key]
+
+        def match_cost(i, j, field, dist):
+            cost = self.DIST_WEIGHT * dist + self.CROSS_PART * (part_of[j - 1] - part_of[i])
+            p = part_of[i]
+            if hints and p == part_of[j - 1] and p < len(hints) and hints[p] not in (None, field):
+                cost += self.HINT_MISMATCH
+            return cost
+
+        nf = len(self.FIELDS)
+        inf = float("inf")
+        # cost[f][j]: cheapest way to explain tokens[:j] when fields f.. are still open
+        cost = [[inf] * (n + 1) for _ in range(nf + 1)]
+        back = [[()] * (n + 1) for _ in range(nf + 1)]
+        for j in range(n + 1):
+            cost[nf][j] = self.LEAD_SKIP * j
+        for f in range(nf - 1, -1, -1):
+            field = self.FIELDS[f]
+            limit = spans.get(field, self.DEFAULT_MAX_SPAN)
+            for j in range(n + 1):
+                best, choice = inf, ()
+                first = j if (f == 0 and n - j > self.PROVINCE_TAIL) else max(0, j - limit)
+                for i in range(first, j):  # longest span first wins ties
+                    h = hit(i, j, field)
+                    if h is not None:
+                        c = cost[f + 1][i] + match_cost(i, j, field, h[1])
+                        if c < best:
+                            best, choice = c, ("match", i, h[0], h[1])
+                c = cost[f + 1][j] + self.NULL_COST[field]
+                if c < best:
+                    best, choice = c, ("null",)
+                if j > 0 and cost[f][j - 1] + self.SKIP < best:
+                    best, choice = cost[f][j - 1] + self.SKIP, ("skip",)
+                cost[f][j], back[f][j] = best, choice
+
+        segments = []
+        f, j = 0, n
+        while f < nf:
+            choice = back[f][j]
+            if choice[0] == "match":
+                _, i, entry, dist = choice
+                segments.append(self.Segment(self.FIELDS[f], i, j, entry, dist,
+                                             match_cost(i, j, self.FIELDS[f], dist)))
+                f, j = f + 1, i
+            elif choice[0] == "null":
+                f += 1
+            else:
+                j -= 1
+        return segments
+
+    def _parse(self, address):
+        """Parse one address against the database; '' for a field that is not found."""
+        result = {"street": "", "ward": "", "province": ""}
+        if not isinstance(address, str):
+            return result
+        self._ensure_index(self.db)
+        run = self._normalize_parts(address)
+        tokens = [t for toks, _ in run for t in toks]
+        part_of = [p for p, (toks, _) in enumerate(run) for _ in toks]
+        hints = [hint for _, hint in run]
+        for s in self._segment(tokens, part_of, hints, address, self._max_span):
+            result[s.field] = s.entry
+        return result
 
     def process(self, s: str):
+        # write your process string here
         try:
-            res = self._parse(s, self.db) or {}
+            res = self._parse(s)
         except Exception:
             res = {}
-        out = {}
-        for key in ("province", "ward", "street"):
-            val = res.get(key)
-            out[key] = val if isinstance(val, str) else ""
-        return out
+        return {
+            "province": res.get("province", ""),
+            "ward": res.get("ward", ""),
+            "street": res.get("street", ""),
+        }
