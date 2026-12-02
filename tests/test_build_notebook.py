@@ -12,6 +12,7 @@ from tools.build_notebook import build
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUBLIC = os.path.join(ROOT, "data", "public")
 GROUP = "Group_test"
+TEMPLATE = os.path.join(ROOT, "tools", "template", "GettingStarted_v2.ipynb")
 
 
 def _read_list(name):
@@ -68,17 +69,41 @@ class TestBuildNotebook(unittest.TestCase):
         names = [n.name for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))]
         self.assertEqual(names, ["Solution"])
 
-    def test_notebook_layout(self):
+    def test_notebook_equals_template_except_allowed_changes(self):
+        with open(TEMPLATE, encoding="utf-8") as f:
+            tpl = json.load(f)
         with open(self.ipynb, encoding="utf-8") as f:
             nb = json.load(f)
-        self.assertEqual(nb["nbformat"], 4)
+        self.assertEqual(nb["metadata"], tpl["metadata"])
+        self.assertEqual(nb["nbformat"], tpl["nbformat"])
+        self.assertEqual(nb["nbformat_minor"], tpl["nbformat_minor"])
         self.assertEqual(len(nb["cells"]), 7)
         for c in nb["cells"]:
             self.assertEqual(c["outputs"], [])
             self.assertIsNone(c["execution_count"])
-        self.assertIn(f"TEAM_NAME = '{GROUP}'", "".join(nb["cells"][0]["source"]))
-        self.assertIn("class Solution", "".join(nb["cells"][4]["source"]))
-        self.assertNotIn("!pip", "".join(nb["cells"][2]["source"]))
+        for i in (1, 2, 5, 6):
+            self.assertEqual(nb["cells"][i], tpl["cells"][i], f"cell {i}")
+        text = ["".join(c["source"]) for c in nb["cells"]]
+        t = ["".join(c["source"]) for c in tpl["cells"]]
+        self.assertEqual(text[0], t[0].replace("'Group_01'", f"'{GROUP}'"))
+        self.assertEqual(text[3], t[3].rstrip("\n") + "\nimport sys\nimport types\n")
+        head = "# NOTE: you MUST change this cell\n# New methods / functions must be written under class Solution.\n"
+        self.assertTrue(text[4].startswith(head + "class Solution:\n"))
+        self.assertTrue(t[4].startswith(head))
+        self.assertIn("!pip install editdistance", text[2])
+
+    def test_py_is_cells_0_to_4(self):
+        with open(self.ipynb, encoding="utf-8") as f:
+            nb = json.load(f)
+        with open(self.py, encoding="utf-8") as f:
+            py = f.read()
+        expected = []
+        for c in nb["cells"][:5]:
+            lines = "".join(c["source"]).rstrip("\n").split("\n")
+            expected.append("\n".join("# " + ln if ln.startswith("!") else ln for ln in lines))
+        self.assertEqual(py, "\n\n".join(expected) + "\n")
+        self.assertIn("# !pip install editdistance", py)
+        self.assertFalse(any(ln.startswith("!") for ln in py.split("\n")))
 
     def test_does_not_leak_into_sys_modules(self):
         import sys

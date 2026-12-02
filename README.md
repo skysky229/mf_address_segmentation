@@ -64,15 +64,15 @@ country kinds use a fraction of it). Note: `tone` can turn a name into another r
 `src/` is the source of truth. The Colab notebook and the `.py` are generated from it:
 
 ```bash
-python -m tools.build_notebook --group Group_07        # writes submission/Group_07/Group_07.{ipynb,py}
+python -m tools.build_notebook             # writes submission/Group_17/Group_17.{ipynb,py}
 ```
 
-Defaults: `--group Group_xx`, `--out submission`. Re-run it after any change in `src/`
-(or `src/aliases.json`) and commit the result. The sources of `normalize.py`, `lookup.py`,
-`parse.py` and `aliases.json` are embedded in `class Solution`, so the notebook needs no
-download and no pip install. The last two cells (public test download and scoring) are the
-lecturer's and are replaced at grading; the two list URLs missing in cell 5 are marked TODO
-and must be pasted from the original template. Clear all outputs before submitting both files.
+Defaults: `--group Group_17`, `--out submission`. Re-run it after any change in `src/`
+(or `src/aliases.json`) and commit the result. The lecturer's notebook is kept in
+`tools/template/GettingStarted_v2.ipynb`; the build copies it and changes only the team name,
+the imports (`sys`, `types`) and `class Solution`, which embeds the sources of `normalize.py`,
+`lookup.py`, `parse.py` and `aliases.json`. All other cells and the metadata are copied unchanged
+(the `.py` holds cells 0 to 4, with `!` lines turned into comments).
 
 ## Layout and owners
 
