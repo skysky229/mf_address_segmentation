@@ -7,3 +7,8 @@ data/cases/generated*.json
 .claude/
 CLAUDE.md
 ref/
+
+# files created when the submission notebook is run in place
+submission/*/test.json
+submission/*/list_*.txt
+submission/*/*.xlsx
