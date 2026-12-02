@@ -123,8 +123,7 @@ class Solution:
         self._max_span = {}
         self._parse("")  # builds the index now so the first timed call is not slow
 
-    @staticmethod
-    def _clean_list(values):
+    def _clean_list(self, values):
         seen = set()
         out = []
         for v in values:
@@ -159,8 +158,7 @@ class Solution:
         self._DATE = {k: v.split() for k, v in cfg["date_streets"].items()}
         self._VARIANT = cfg["variants"]
 
-    @staticmethod
-    def _strip_accents(text):
+    def _strip_accents(self, text):
         text = text.replace("đ", "d").replace("Đ", "D")
         text = unicodedata.normalize("NFD", text)
         return "".join(c for c in text if unicodedata.category(c) != "Mn")
@@ -173,8 +171,7 @@ class Solution:
             out = self._bare_cache[word] = self._strip_accents(word).lower()
         return out
 
-    @staticmethod
-    def _cfg_words(entry):
+    def _cfg_words(self, entry):
         return tuple(entry.lower().split())
 
     def _split_glued(self, word, first):
@@ -356,13 +353,11 @@ class Solution:
             if entry not in node.entries:
                 node.entries.append(entry)
 
-    @staticmethod
-    def _keep_smaller(found, entry, distance):
+    def _keep_smaller(self, found, entry, distance):
         if entry not in found or distance < found[entry]:
             found[entry] = distance
 
-    @staticmethod
-    def _next_row(query, letter, previous_letter, row_above, row_two_above):
+    def _next_row(self, query, letter, previous_letter, row_above, row_two_above):
         row = [row_above[0] + 1]
         for j in range(1, len(query) + 1):
             replace = row_above[j - 1] if query[j - 1] == letter else row_above[j - 1] + 1
@@ -395,16 +390,14 @@ class Solution:
             visit(child, letter, None, first_row, None)
         return found
 
-    @staticmethod
-    def _follow(node, words):
+    def _follow(self, node, words):
         for word in words:
             if word not in node.children:
                 return None
             node = node.children[word]
         return node
 
-    @staticmethod
-    def _matching_children(node, near_words):
+    def _matching_children(self, node, near_words):
         if len(node.children) < len(near_words):
             return [(child, near_words[w]) for w, child in node.children.items() if w in near_words]
         return [(node.children[w], d) for w, d in near_words.items() if w in node.children]
@@ -429,8 +422,7 @@ class Solution:
         visit(root, 0, 0)
         return found
 
-    @staticmethod
-    def _unique_names(entries):
+    def _unique_names(self, entries):
         if not isinstance(entries, (list, tuple)):
             return []
         names = []
@@ -469,8 +461,7 @@ class Solution:
             self._insert(root, word, [position])
         return self.Vocabulary(list(words), set(words), root, {})
 
-    @staticmethod
-    def _distinct_words(keys):
+    def _distinct_words(self, keys):
         words = []
         seen = set()
         for key in keys:
@@ -555,8 +546,7 @@ class Solution:
     def _raw_words(self, text):
         return self._WORD.findall(unicodedata.normalize("NFC", text).casefold())
 
-    @staticmethod
-    def _share(words, pool):
+    def _share(self, words, pool):
         return sum(w in pool for w in words) / len(words) if words else 0.0
 
     def _tie_break(self, entries, raw):
