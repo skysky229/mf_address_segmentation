@@ -6,12 +6,15 @@
     "district": ["thị xã", "tx", "quận", "q", "huyện", "h"],
     "street": ["đường", "đ", "d", "phố", "ngõ", "hẻm", "ngách", "kiệt", "số nhà"]
   },
+  "number_prefixes": {"ward": ["f"]},
+  "expand_prefixes": {"đl": "đại lộ", "dl": "đại lộ"},
   "alley_prefixes": ["ngõ", "hẻm", "ngách", "kiệt", "số nhà"],
   "accent_required": ["tổ"],
   "mid_part_prefixes": ["tp", "tt", "tx", "kp", "phường", "thị trấn", "thành phố", "tỉnh", "huyện", "quận", "thị xã", "xã"],
   "glued_prefixes": ["p", "t", "tp", "tt", "tx", "h", "x", "q", "kp"],
-  "digit_glued_prefixes": ["p", "q", "kp"],
+  "digit_glued_prefixes": ["p", "q", "kp", "f"],
   "country_suffixes": ["việt nam", "vietnam", "vn"],
+  "city_suffixes": ["city"],
   "province_aliases": {
     "hcm": "ho chi minh",
     "hcmc": "ho chi minh",
@@ -19,9 +22,12 @@
     "sg": "ho chi minh",
     "sai gon": "ho chi minh",
     "saigon": "ho chi minh",
+    "thua thien hue": "hue",
+    "tth": "hue",
+    "ct": "can tho",
+    "hp": "hai phong",
     "hn": "ha noi",
     "hanoi": "ha noi",
-    "dn": "da nang",
     "danang": "da nang"
   },
   "token_aliases": {

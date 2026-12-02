@@ -54,7 +54,7 @@ python -m tools.benchmark_lookup
 
 `prefix` (full / `P.` / `P` / glued `PhườngHòa`, `TPHồ` / none), `house` (`56/33`, `Ngõ 76`, `74/59 B`),
 `ocr_first` (`ặng Dung`), `typo`, `tone` (`Trần` -> `Trấn`), `glue` (`ThuanThanh`), `province_alias`
-(`HCM`, `HN`, `ĐN`), `drop_ward` / `drop_street` (expected `null`), `no_accents`, `upper`, `lower`,
+(`HCM`, `HN`), `drop_ward` / `drop_street` (expected `null`), `no_accents`, `upper`, `lower`,
 `separators`, `country`. `--noise-rate` is the chance of each kind per case (part-dropping, case and
 country kinds use a fraction of it). Note: `tone` can turn a name into another real entry
 (`Trần Hưng Đạo` / `Trấn Hưng Đạo` both exist in the public lists), so a few generated cases are ambiguous by design.

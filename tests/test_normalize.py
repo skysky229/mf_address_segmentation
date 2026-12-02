@@ -1,6 +1,8 @@
 """Tests for src/normalize.py (owner: person 1)."""
+import os
 import unittest
 
+from src.db_loader import load_db
 from src.normalize import normalize, normalize_parts, prefix_hints, strip_accents
 
 
@@ -142,7 +144,8 @@ class TestAliases(unittest.TestCase):
         self.assertEqual(toks("TPHCM"), "ho chi minh")
         self.assertEqual(toks("Sài Gòn"), "sai gon".replace("sai gon", "ho chi minh"))
         self.assertEqual(toks("P. Hoàn Kiếm, HN"), "hoan kiem ha noi")
-        self.assertEqual(toks("Hải Châu, ĐN"), "hai chau da nang")
+        self.assertEqual(toks("Hải Châu, Danang"), "hai chau da nang")
+        self.assertEqual(toks("Hải Châu, ĐN"), "hai chau dn")  # ambiguous: not expanded
 
     def test_province_alias_not_inside_name(self):
         self.assertEqual(toks("HN Plaza, Hà Nội"), "hn plaza ha noi")
@@ -210,6 +213,72 @@ class TestPrefixGlueFixes(unittest.TestCase):
         self.assertEqual(normalize("PBồ Đề"), ["bo", "de"])
         self.assertEqual(normalize("TQuảng Trị"), ["quang", "tri"])
         self.assertEqual(normalize("TPHồ Chí Minh"), ["ho", "chi", "minh"])
+
+class TestSafeAliases(unittest.TestCase):
+    def test_hue_aliases(self):
+        self.assertEqual(toks("Thừa Thiên Huế"), "hue")
+        self.assertEqual(toks("TP Huế"), "hue")
+        self.assertEqual(toks("Phú Bài, TTH"), "phu bai hue")
+        self.assertEqual(toks("Huế Plaza, Hà Nội"), "hue plaza ha noi")
+
+    def test_ct_hp_aliases(self):
+        self.assertEqual(toks("Ninh Kiều, CT"), "ninh kieu can tho")
+        self.assertEqual(toks("Lê Chân, HP"), "le chan hai phong")
+        self.assertEqual(toks("HP Plaza, Hà Nội"), "hp plaza ha noi")
+
+    def test_dn_is_not_an_alias(self):
+        self.assertEqual(toks("Biên Hòa, DN"), "bien hoa dn")
+
+    def test_trailing_city(self):
+        self.assertEqual(toks("Quận 1, Ho Chi Minh City"), "1 ho chi minh")
+        self.assertEqual(toks("Quận 1, Saigon City."), "1 ho chi minh")
+        self.assertEqual(toks("Ho Chi Minh City, Vietnam"), "ho chi minh")
+        self.assertEqual(toks("City Gate, Hà Nội"), "city gate ha noi")
+        self.assertEqual(toks("City"), "city")
+
+    def test_dai_lo_abbreviation(self):
+        self.assertEqual(toks("Đl Bình Dương"), toks("Đại lộ Bình Dương"))
+        self.assertEqual(toks("Đl. Bình Dương"), "dai lo binh duong")
+        self.assertEqual(toks("DL Bình Dương"), "dai lo binh duong")
+        self.assertEqual(toks("Đại lộ Bình Dương"), "dai lo binh duong")
+        self.assertEqual(toks("Bình Dl"), "binh dl")  # only at the start of a part
+
+    def test_f_ward_prefix(self):
+        self.assertEqual(normalize_parts("F12"), [["12"]])
+        self.assertEqual(prefix_hints("F12"), ["ward"])
+        self.assertEqual(toks("F.3, Tân Bình"), "3 tan binh")
+        self.assertEqual(prefix_hints("f 7, Tân Bình"), ["ward", None])
+        self.assertEqual(toks("F Hoàng Văn Thụ"), "f hoang van thu")
+        self.assertEqual(prefix_hints("F Hoàng Văn Thụ"), [None])
+        self.assertEqual(toks("Phường Phú An"), "phu an")
+        self.assertEqual(toks("Xóm Mới"), "xom moi")
+
+    def test_lead_in_words(self):
+        for text in ("Địa chỉ: 12 Nguyễn Huệ", "địa chỉ 12 Nguyễn Huệ", "Đ/c: 12 Nguyễn Huệ", "dc: 12 Nguyễn Huệ"):
+            with self.subTest(text=text):
+                self.assertEqual(toks(text), "nguyen hue")
+        self.assertEqual(toks("Địa chỉ"), "")
+        self.assertEqual(toks("Dc Plaza"), "dc plaza")  # needs the colon
+        self.assertEqual(toks("12 Nguyễn Huệ, Địa Chỉ Hoa"), "nguyen hue dia chi hoa")
+        self.assertEqual(toks("Địa chỉ Hoa"), "hoa")
+
+
+class TestCollisionGuard(unittest.TestCase):
+    """Aliases must not merge different names of the public lists into one key."""
+
+    ALLOWED = {"provinces": 0, "wards": 0, "streets": 6}
+
+    def test_public_lists(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        db = load_db(os.path.join(root, "data", "public"))
+        for field, names in db.items():
+            keys = {}
+            for name in names:
+                key = tuple(normalize(name))
+                self.assertTrue(key, f"{field}: {name!r} normalizes to nothing")
+                keys.setdefault(key, []).append(name)
+            colliding = sum(1 for v in keys.values() if len(v) > 1)
+            self.assertLessEqual(colliding, self.ALLOWED[field], field)
 
 
 if __name__ == "__main__":

@@ -188,7 +188,7 @@ class TestAliases(unittest.TestCase):
         self.index = build_index(DB)
 
     def test_province_alias_keys(self):
-        cases = [("hcm", HCM), ("tphcm", HCM), ("sai gon", HCM), ("hn", HA_NOI), ("dn", DA_NANG)]
+        cases = [("hcm", HCM), ("tphcm", HCM), ("sai gon", HCM), ("hn", HA_NOI), ("danang", DA_NANG)]
         for alias, expected in cases:
             with self.subTest(alias=alias):
                 self.assertEqual(lookup(alias, "province", self.index), [(expected, 0)])

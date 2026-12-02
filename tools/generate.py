@@ -17,7 +17,7 @@ Noise kinds (component level, applied to one part of the address):
     typo          one letter deleted, doubled or swapped
     tone          one tone mark changed (Trần -> Trấn, Cõng)
     glue          space removed inside a name (ThuanThanh)
-    province_alias  HCM / TPHCM / Sài Gòn / HN / ĐN
+    province_alias  HCM / TPHCM / Sài Gòn / HN
     drop_ward, drop_street   part left out (expected null)
 String level:
     no_accents, upper, lower, separators (missing commas, double spaces, " - "), country (", Việt Nam")
@@ -43,7 +43,6 @@ ALLEYS = ["Ngõ", "Hẻm", "Ngách", "Kiệt"]
 PROVINCE_ALIASES = {
     "ho chi minh": ["HCM", "TPHCM", "TP.HCM", "Sài Gòn"],
     "ha noi": ["HN"],
-    "da nang": ["ĐN"],
 }
 TONES = ["̀", "́", "̉", "̃", "̣"]  # huyền sắc hỏi ngã nặng
 
@@ -188,7 +187,7 @@ def make_case(db: Dict[str, List[str]], rng: random.Random, rate: float, allowed
 
 
 def use_alias(name: str, rng: random.Random, use: Callable[[str], bool], c: Comp) -> bool:
-    """Replace a province by its common abbreviation (HCM, HN, ĐN) when one exists."""
+    """Replace a province by its common abbreviation (HCM, HN) when one exists."""
     key = strip_accents(name).lower()
     for full, aliases in PROVINCE_ALIASES.items():
         if key.endswith(full) and use("province_alias"):

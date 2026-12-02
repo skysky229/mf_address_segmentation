@@ -59,7 +59,11 @@ _MID = {_words(w) for w in _CFG["mid_part_prefixes"]}
 _GLUED = set(_CFG["glued_prefixes"])
 _DIGIT_GLUED = re.compile(r"(%s)(\d+)" % "|".join(sorted(_CFG["digit_glued_prefixes"], key=len, reverse=True)))
 _COUNTRY = [tuple(_bare(x) for x in w.split()) for w in _CFG["country_suffixes"]]
+_CITY = {_bare(w) for w in _CFG["city_suffixes"]}
+_NUMBER_PREFIX = {w: field for field, words in _CFG["number_prefixes"].items() for w in words}
+_EXPAND = {_bare(k): [(_w, _bare(_w)) for _w in v.split()] for k, v in _CFG["expand_prefixes"].items()}
 _PROVINCE_ALIAS = {tuple(k.split()): v.split() for k, v in _CFG["province_aliases"].items()}
+_MAX_ALIAS = max(len(k) for k in _PROVINCE_ALIAS)
 _TOKEN_ALIAS = {k: v.split() for k, v in _CFG["token_aliases"].items()}
 _DATE = {k: v.split() for k, v in _CFG["date_streets"].items()}
 _VARIANT = _CFG["variants"]
@@ -71,6 +75,8 @@ _SEPARATORS = re.compile(r"[,;|\n\r]+|\s+[-–—]+\s+|[–—]+")
 _TOKEN = re.compile(r"[^\W_]+(?:[/-][^\W_]+)*\.?")
 _NUMBER = re.compile(r"\d+[a-z]?(?:[/-]\d+[a-z]?)*")
 _QL_DIGIT = re.compile(r"ql(\d\w*)")
+# lead-in words at the very start of the address: "địa chỉ:", "đ/c", "dc:"
+_LEAD_IN = re.compile(r"^\s*(?:(?:địa|dia)\s+(?:chỉ|chi)(?!\w)\s*:?|đ\s*/\s*c(?!\w)\s*:?|dc\s*:)\s*", re.IGNORECASE)
 
 # token = (accented lowercase, bare form, followed by a dot)
 Tok = Tuple[str, str, bool]
@@ -160,6 +166,9 @@ def _match_prefix(toks: List[Tok], i: int, at_start: bool):
 def _clean_part(toks: List[Tok]) -> Tuple[List[str], Optional[str]]:
     """Strip prefixes and house numbers; expand date streets. Returns (tokens, hint)."""
     n = len(toks)
+    if n > 1 and toks[0][1] in _EXPAND:  # Đl / Dl -> đại lộ
+        toks = [(w, b, False) for w, b in _EXPAND[toks[0][1]]] + toks[1:]
+        n = len(toks)
     i = 0
     hint: Optional[str] = None
     alley = False
@@ -176,6 +185,10 @@ def _clean_part(toks: List[Tok]) -> Tuple[List[str], Optional[str]]:
             i += m[0]
             continue
         bare = toks[i][1]
+        if bare in _NUMBER_PREFIX and i + 1 < n and toks[i + 1][1].isdigit():  # F12, F.3, f 7
+            hint = hint or _NUMBER_PREFIX[bare]
+            i += 1
+            continue
         if alley and bare == "so" and i + 2 < n and _NUMBER.fullmatch(toks[i + 1][1]):
             i += 2  # 'Ngõ Số 177 ...': alley number written with 'số'
             continue
@@ -220,10 +233,19 @@ def _drop_country(parts: List[List[str]]) -> None:
             return
 
 
+def _drop_city(parts: List[List[str]]) -> None:
+    """Remove a trailing 'City' after a name in the last non-empty part (in place)."""
+    for last in reversed(parts):
+        if last:
+            if len(last) > 1 and last[-1] in _CITY:
+                del last[-1]
+            return
+
+
 def _expand_provinces(parts: List[List[str]]) -> None:
     """Expand province abbreviations (HCM, HN, DN, SG) at the end of a part (in place)."""
     for idx, toks in enumerate(parts):
-        for k in (2, 1):
+        for k in range(_MAX_ALIAS, 0, -1):
             if len(toks) < k:
                 continue
             repl = _PROVINCE_ALIAS.get(tuple(toks[-k:]))
@@ -237,6 +259,7 @@ def _run(text: str) -> List[Tuple[List[str], Optional[str]]]:
     if not text:
         return []
     text = unicodedata.normalize("NFC", text).replace("_", " ")
+    text = _LEAD_IN.sub("", text, count=1)
     cleaned: List[Tuple[List[str], Optional[str]]] = []
     for raw in _SEPARATORS.split(text):
         toks = _tokenize(raw)
@@ -244,6 +267,7 @@ def _run(text: str) -> List[Tuple[List[str], Optional[str]]]:
             cleaned.append(_clean_part(toks))
     parts = [c[0] for c in cleaned]
     _drop_country(parts)
+    _drop_city(parts)
     _expand_provinces(parts)
     result = []
     for toks, (_, hint) in zip(parts, cleaned):
