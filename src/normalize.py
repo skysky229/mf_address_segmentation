@@ -84,6 +84,10 @@ def _split_glued(word: str, first: bool) -> List[str]:
     start = 0
     for k in range(1, len(word)):
         if word[k].isupper() and word[k - 1].islower():  # lower -> UPPER boundary
+            # a one-letter left piece (hCáy, gNãi) is a typo unless it is a glued
+            # prefix letter opening the part (TQuảng)
+            if k - start == 1 and not (first and not pieces and _bare(word[start]) in _GLUED):
+                continue
             pieces.append(word[start:k])
             start = k
     pieces.append(word[start:])
@@ -91,7 +95,8 @@ def _split_glued(word: str, first: bool) -> List[str]:
     for p in pieces:
         k = next((i for i, c in enumerate(p) if c.islower()), -1)
         # run of capitals then lowercase: the last capital starts the next word (TPĐà, PBồ)
-        if k >= 2 and p[:k - 1].isalpha() and _bare(p[:k - 1]) in _GLUED:
+        if (k >= 2 and p[:k - 1].isalpha() and _bare(p[:k - 1]) in _GLUED
+                and not (k == 2 and _bare(p[0]).lower() == _bare(p[1]).lower())):  # TTiêm, HHóa: doubled letter
             out.extend((p[:k - 1], p[k - 1:]))
         else:
             out.append(p)
@@ -161,6 +166,9 @@ def _clean_part(toks: List[Tok]) -> Tuple[List[str], Optional[str]]:
     street_prefix = False
     while i < n:
         m = _match_prefix(toks, i, True)
+        if (m and i > 0 and hint is not None and m[0] == 1 and len(toks[i][1]) == 1
+                and not toks[i][2]):
+            m = None  # chained one-letter prefix needs a dot: 'Thành phố H Chí Minh'
         if m and i + m[0] < n:  # always keep at least one token
             hint = hint or m[1]
             alley = alley or m[2]

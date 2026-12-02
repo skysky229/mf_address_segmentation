@@ -184,5 +184,33 @@ class TestParts(unittest.TestCase):
         self.assertEqual(len(prefix_hints("A,,B")), len(normalize_parts("A,,B")))
 
 
+class TestPrefixGlueFixes(unittest.TestCase):
+    def test_chained_one_letter_prefix_needs_dot(self):
+        self.assertEqual(normalize("Thành phố H Chí Minh"), ["h", "chi", "minh"])
+        self.assertEqual(normalize("Thành phố H. Chí Minh"), ["chi", "minh"])
+
+    def test_first_one_letter_prefix_still_stripped(self):
+        self.assertEqual(normalize("P Ninh Kiều"), ["ninh", "kieu"])
+        self.assertEqual(normalize("T Gia Lai"), ["gia", "lai"])
+
+    def test_inner_capital_typo_not_split(self):
+        self.assertEqual(normalize("Bãi hCáy"), ["bai", "hcay"])
+        self.assertEqual(normalize("Mậu ưDơng"), ["mau", "udong"])
+        self.assertEqual(normalize("Quảng gNãi"), ["quang", "gnai"])
+
+    def test_doubled_letter_typo_not_split(self):
+        self.assertEqual(normalize("Bùi Sỹ TTiêm"), ["bui", "sy", "ttiem"])
+        self.assertEqual(normalize("Thanh HHóa"), ["thanh", "hhoa"])
+
+    def test_real_glue_still_split(self):
+        self.assertEqual(normalize("PhườngHòa Cường"), ["hoa", "cuong"])
+        self.assertEqual(normalize("Thành phốCần Thơ"), ["can", "tho"])
+        self.assertEqual(normalize("TPĐà Nẵng"), ["da", "nang"])
+        self.assertEqual(normalize("TpDàNẴng"), ["da", "nang"])
+        self.assertEqual(normalize("PBồ Đề"), ["bo", "de"])
+        self.assertEqual(normalize("TQuảng Trị"), ["quang", "tri"])
+        self.assertEqual(normalize("TPHồ Chí Minh"), ["ho", "chi", "minh"])
+
+
 if __name__ == "__main__":
     unittest.main()
