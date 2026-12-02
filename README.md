@@ -59,6 +59,21 @@ python -m tools.benchmark_lookup
 country kinds use a fraction of it). Note: `tone` can turn a name into another real entry
 (`Trần Hưng Đạo` / `Trấn Hưng Đạo` both exist in the public lists), so a few generated cases are ambiguous by design.
 
+## Build the submission
+
+`src/` is the source of truth. The Colab notebook and the `.py` are generated from it:
+
+```bash
+python -m tools.build_notebook --group Group_07        # writes submission/Group_07/Group_07.{ipynb,py}
+```
+
+Defaults: `--group Group_xx`, `--out submission`. Re-run it after any change in `src/`
+(or `src/aliases.json`) and commit the result. The sources of `normalize.py`, `lookup.py`,
+`parse.py` and `aliases.json` are embedded in `class Solution`, so the notebook needs no
+download and no pip install. The last two cells (public test download and scoring) are the
+lecturer's and are replaced at grading; the two list URLs missing in cell 5 are marked TODO
+and must be pasted from the original template. Clear all outputs before submitting both files.
+
 ## Layout and owners
 
 ```
