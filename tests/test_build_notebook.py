@@ -124,6 +124,13 @@ class TestBuildNotebook(unittest.TestCase):
         self.assertEqual(mismatches[:5], [])
         return len(cases)
 
+    def test_new_alias_rules_match_src(self):
+        self.db = load_db(PUBLIC)
+        texts = ["Địa chỉ: 12 Nguyễn Huệ, Phường Bến Nghé, Ho Chi Minh City", "Đ/c Đl Bình Dương, F12, Q1, HCM",
+                 "dc: Hải Châu, ĐN", "Phú Bài, Thừa Thiên Huế", "Ninh Kiều, CT", "Lê Chân, HP", "F.3, Saigon City, Vietnam",
+                 "Địa chỉ", "f 7", "Xóm Mới, Hà Nội", "Phú Bài, TTH"]
+        self._same_as_src(self.solution, [{"address": t} for t in texts])
+
     def _all_cases(self):
         cases = list(self.data)
         for seed in (3, 7):

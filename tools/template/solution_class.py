@@ -6,14 +6,17 @@ class Solution:
             "district": ["thị xã", "tx", "quận", "q", "huyện", "h"],
             "street": ["đường", "đ", "d", "phố", "ngõ", "hẻm", "ngách", "kiệt", "số nhà"],
         },
+        "number_prefixes": {"ward": ["f"]},
+        "expand_prefixes": {"đl": "đại lộ", "dl": "đại lộ"},
         "alley_prefixes": ["ngõ", "hẻm", "ngách", "kiệt", "số nhà"],
         "accent_required": ["tổ"],
         "mid_part_prefixes": [
             "tp", "tt", "tx", "kp", "phường", "thị trấn", "thành phố", "tỉnh", "huyện", "quận", "thị xã", "xã",
         ],
         "glued_prefixes": ["p", "t", "tp", "tt", "tx", "h", "x", "q", "kp"],
-        "digit_glued_prefixes": ["p", "q", "kp"],
+        "digit_glued_prefixes": ["p", "q", "kp", "f"],
         "country_suffixes": ["việt nam", "vietnam", "vn"],
+        "city_suffixes": ["city"],
         "province_aliases": {
             "hcm": "ho chi minh",
             "hcmc": "ho chi minh",
@@ -21,9 +24,12 @@ class Solution:
             "sg": "ho chi minh",
             "sai gon": "ho chi minh",
             "saigon": "ho chi minh",
+            "thua thien hue": "hue",
+            "tth": "hue",
+            "ct": "can tho",
+            "hp": "hai phong",
             "hn": "ha noi",
             "hanoi": "ha noi",
-            "dn": "da nang",
             "danang": "da nang",
         },
         "token_aliases": {
@@ -61,6 +67,7 @@ class Solution:
     _TOKEN = re.compile(r"[^\W_]+(?:[/-][^\W_]+)*\.?")
     _NUMBER = re.compile(r"\d+[a-z]?(?:[/-]\d+[a-z]?)*")
     _QL_DIGIT = re.compile(r"ql(\d\w*)")
+    _LEAD_IN = re.compile(r"^\s*(?:(?:địa|dia)\s+(?:chỉ|chi)(?!\w)\s*:?|đ\s*/\s*c(?!\w)\s*:?|dc\s*:)\s*", re.IGNORECASE)
     _BARE_CACHE_SIZE = 4096
 
     FIELD_TO_KEY = {"province": "provinces", "ward": "wards", "street": "streets"}
@@ -153,7 +160,11 @@ class Solution:
         self._DIGIT_GLUED = re.compile(
             r"(%s)(\d+)" % "|".join(sorted(cfg["digit_glued_prefixes"], key=len, reverse=True)))
         self._COUNTRY = [tuple(self._bare(x) for x in w.split()) for w in cfg["country_suffixes"]]
+        self._CITY = {self._bare(w) for w in cfg["city_suffixes"]}
+        self._NUMBER_PREFIX = {w: field for field, words in cfg["number_prefixes"].items() for w in words}
+        self._EXPAND = {self._bare(k): [(w, self._bare(w)) for w in v.split()] for k, v in cfg["expand_prefixes"].items()}
         self._PROVINCE_ALIAS = {tuple(k.split()): v.split() for k, v in cfg["province_aliases"].items()}
+        self._MAX_ALIAS = max(len(k) for k in self._PROVINCE_ALIAS)
         self._TOKEN_ALIAS = {k: v.split() for k, v in cfg["token_aliases"].items()}
         self._DATE = {k: v.split() for k, v in cfg["date_streets"].items()}
         self._VARIANT = cfg["variants"]
@@ -244,6 +255,9 @@ class Solution:
 
     def _clean_part(self, toks):
         n = len(toks)
+        if n > 1 and toks[0][1] in self._EXPAND:
+            toks = [(w, b, False) for w, b in self._EXPAND[toks[0][1]]] + toks[1:]
+            n = len(toks)
         i = 0
         hint = None
         alley = False
@@ -260,6 +274,10 @@ class Solution:
                 i += m[0]
                 continue
             bare = toks[i][1]
+            if bare in self._NUMBER_PREFIX and i + 1 < n and toks[i + 1][1].isdigit():
+                hint = hint or self._NUMBER_PREFIX[bare]
+                i += 1
+                continue
             if alley and bare == "so" and i + 2 < n and self._NUMBER.fullmatch(toks[i + 1][1]):
                 i += 2
                 continue
@@ -299,9 +317,16 @@ class Solution:
                 del last[-k:]
                 return
 
+    def _drop_city(self, parts):
+        for last in reversed(parts):
+            if last:
+                if len(last) > 1 and last[-1] in self._CITY:
+                    del last[-1]
+                return
+
     def _expand_provinces(self, parts):
         for idx, toks in enumerate(parts):
-            for k in (2, 1):
+            for k in range(self._MAX_ALIAS, 0, -1):
                 if len(toks) < k:
                     continue
                 repl = self._PROVINCE_ALIAS.get(tuple(toks[-k:]))
@@ -313,6 +338,7 @@ class Solution:
         if not text:
             return []
         text = unicodedata.normalize("NFC", text).replace("_", " ")
+        text = self._LEAD_IN.sub("", text, count=1)
         cleaned = []
         for raw in self._SEPARATORS.split(text):
             toks = self._tokenize(raw)
@@ -320,6 +346,7 @@ class Solution:
                 cleaned.append(self._clean_part(toks))
         parts = [c[0] for c in cleaned]
         self._drop_country(parts)
+        self._drop_city(parts)
         self._expand_provinces(parts)
         result = []
         for toks, (_, hint) in zip(parts, cleaned):
