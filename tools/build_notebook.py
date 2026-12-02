@@ -1,8 +1,9 @@
 """Build the course submission (Colab notebook + .py) from src/.
 
-    python -m tools.build_notebook [--group Group_xx] [--out submission]
+    python -m tools.build_notebook [--group Group_17] [--out submission]
 
-Writes <out>/<group>/<group>.ipynb and <out>/<group>/<group>.py. src/ stays the
+Reads the lecturer's tools/template/GettingStarted_v2.ipynb and changes only the
+team name, the imports and class Solution. Writes <out>/<group>/<group>.ipynb and <out>/<group>/<group>.py. src/ stays the
 source of truth: the sources of src/normalize.py, src/lookup.py and src/parse.py
 and src/aliases.json are embedded as string constants inside `class Solution`
 (the template allows new code only under that class). Solution.__init__ execs
@@ -31,126 +32,8 @@ _ALIAS_EMBEDDED = (
     '_CFG = json.loads(_ALIASES_JSON)\n'
 )
 
-CELL0 = (
-    "# Change your team name to Group_xx\n"
-    "TEAM_NAME = '{group}'\n"
-)
-
-CELL1 = (
-    "# NOTE: you CAN change this cell\n"
-    "# If you want to use your own database, download it here\n"
-    "# We use only the lecturer's lists, so there is nothing to download.\n"
-)
-
-CELL2 = (
-    "# NOTE: you CAN change this cell\n"
-    "# Add more to your needs\n"
-    "# you must place ALL pip install here\n"
-    "# Nothing to install: the solution uses only the Python standard library.\n"
-)
-
-CELL3 = (
-    "# NOTE: you CAN change this cell\n"
-    "# import your library here\n"
-    "import sys\n"
-    "import time\n"
-    "import types\n"
-)
-
-CELL5 = '''\
-# Download public test
-# (replaced at grading; only here so the notebook runs by itself)
-!rm -rf test.json
-!gdown --fuzzy https://drive.google.com/file/d/18qzaHmx9-fcKPi4gTq304G2JvXy_g6XW/view?usp=sharing -O test.json
-!gdown --fuzzy https://drive.google.com/file/d/1PHRkRLRaO2vFivLbcPJsaxjvZ7K_I3lU/view?usp=drive_link -O list_province.txt
-# TODO: paste the two download URLs from the original GettingStarted_v2 template
-# (they were not captured). Without them list_ward.txt / list_street.txt are missing.
-# !gdown --fuzzy <URL of list_ward.txt> -O list_ward.txt
-# !gdown --fuzzy <URL of list_street.txt> -O list_street.txt
-'''
-
-CELL6 = '''\
-# Scoring cell (replaced at grading). Reconstructed from the part of the template
-# that was captured; the end follows the documented rules: per-field correct counts,
-# score = correct / (3 * cases) * 10, average / max time per call.
-def _judge_normalize(s: str, context=None):
-    return s
-
-EXCEL_FILE = f'{TEAM_NAME}.xlsx'
-
-import json
-import time
-with open('test.json') as f:
-    data = json.load(f)
-
-with open("list_province.txt") as f:
-    list_province = f.read().strip().splitlines()
-
-with open("list_ward.txt") as f:
-    list_ward = f.read().strip().splitlines()
-
-with open("list_street.txt") as f:
-    list_street = f.read().strip().splitlines()
-
-summary_only = True
-df = []
-solution = Solution(
-    list_province=list_province,
-    list_ward=list_ward,
-    list_street=list_street,
-)
-timer = []
-correct = 0
-for test_idx, data_point in enumerate(data):
-    address = data_point["address"]
-
-    ok = 0
-    try:
-        answer = data_point["result"]
-        answer["province_normalized"] = _judge_normalize(answer["province"])
-        answer["ward_normalized"] = _judge_normalize(answer["ward"])
-        answer["street_normalized"] = _judge_normalize(answer["street"])
-
-        start = time.perf_counter_ns()
-        result = solution.process(address)
-        finish = time.perf_counter_ns()
-        timer.append(finish - start)
-        result["province_normalized"] = _judge_normalize(result["province"])
-        result["ward_normalized"] = _judge_normalize(result["ward"])
-        result["street_normalized"] = _judge_normalize(result["street"])
-
-        province_correct = int(answer["province_normalized"] == result["province_normalized"])
-        ward_correct = int(answer["ward_normalized"] == result["ward_normalized"])
-        street_correct = int(answer["street_normalized"] == result["street_normalized"])
-        ok = province_correct + ward_correct + street_correct
-        correct += ok
-        df.append({
-            "address": address,
-            "province_correct": province_correct,
-            "ward_correct": ward_correct,
-            "street_correct": street_correct,
-            "time_ms": (finish - start) / 1e6,
-        })
-    except Exception as e:
-        if not summary_only:
-            print(f"case {test_idx} failed: {e}")
-
-total = 3 * len(data)
-score = correct / total * 10 if total else 0.0
-print(f"Per-field correct: province {sum(r['province_correct'] for r in df)}, "
-      f"ward {sum(r['ward_correct'] for r in df)}, "
-      f"street {sum(r['street_correct'] for r in df)} (of {len(data)})")
-print(f"Correct fields: {correct}/{total}")
-print(f"Score: {score:.2f}/10")
-if timer:
-    print(f"Time per call: avg {sum(timer) / len(timer) / 1e9:.6f} s, max {max(timer) / 1e9:.6f} s")
-'''
-
 SOLUTION_HEAD = '''\
-# NOTE: you MUST change this cell
-# New methods / functions must be written under class Solution.
 class Solution:
-    # ---- sources of src/*.py and src/aliases.json, embedded verbatim by tools/build_notebook.py
 {constants}
 
     def __init__(
@@ -163,18 +46,16 @@ class Solution:
         self.list_ward = list_ward
         self.list_street = list_street
 
-        # preprocess: load the embedded modules, clean the lists, build the index once
         self._load_modules()
         self.db = {
             "provinces": self._clean(list_province),
             "wards": self._clean(list_ward),
             "streets": self._clean(list_street),
         }
-        self._parse("", self.db)  # warm up: builds the index so the first timed call is fast
+        self._parse("", self.db)
 
     @staticmethod
     def _clean(values):
-        # same as src/db_loader._clean: strip, drop blanks and duplicates, keep order
         seen = set()
         out = []
         for v in values:
@@ -187,7 +68,6 @@ class Solution:
         return out
 
     def _load_modules(self):
-        # exec the embedded sources into modules src, src.normalize, src.lookup, src.parse
         names = ("src", "src.normalize", "src.lookup", "src.parse")
         saved = {n: sys.modules.get(n) for n in names}
         try:
@@ -208,7 +88,6 @@ class Solution:
                 exec(compile(source, "<src/%s.py>" % short, "exec"), mod.__dict__)
             self._parse = sys.modules["src.parse"].parse
         finally:
-            # leave the interpreter's module table as we found it
             for n, old in saved.items():
                 if old is None:
                     sys.modules.pop(n, None)
@@ -216,7 +95,6 @@ class Solution:
                     sys.modules[n] = old
 
     def process(self, s: str):
-        # answer for one address; never raises, never returns None
         try:
             res = self._parse(s, self.db) or {}
         except Exception:
@@ -258,35 +136,53 @@ def solution_cell() -> str:
     return SOLUTION_HEAD.replace("{constants}", constants)
 
 
-def cell(kind: str, source: str) -> dict:
-    lines = source.splitlines(keepends=True)
-    base = {"cell_type": kind, "metadata": {}, "source": lines}
-    if kind == "code":
-        base.update({"execution_count": None, "outputs": []})
-    return base
+TEMPLATE = os.path.join(ROOT, "tools", "template", "GettingStarted_v2.ipynb")
+
+
+def _template_cells(path: str = TEMPLATE):
+    with open(path, encoding="utf-8") as f:
+        nb = json.load(f)
+    if len(nb["cells"]) != 7:
+        raise SystemExit("build_notebook: the template must have 7 cells")
+    return nb, ["".join(c["source"]) for c in nb["cells"]]
+
+
+def _replace_once(text: str, old: str, new: str, what: str) -> str:
+    if text.count(old) != 1:
+        raise SystemExit(f"build_notebook: expected one {old!r} in template {what}")
+    return text.replace(old, new)
+
+
+def make_cells(group: str, template_sources: List[str]) -> List[str]:
+    """Template cells with only the allowed changes (cells 0, 3 and 4)."""
+    cells = list(template_sources)
+    cells[0] = _replace_once(cells[0], "'Group_01'", repr(group), "cell 0")
+    cells[3] = cells[3].rstrip("\n") + "\nimport sys\nimport types\n"
+    marker = "class Solution:\n"
+    head, sep, _ = cells[4].partition(marker)
+    if not sep:
+        raise SystemExit("build_notebook: 'class Solution:' not found in template cell 4")
+    cells[4] = head + solution_cell()
+    return cells
+
+
+def _py_text(cells: List[str]) -> str:
+    """Cells 0 to 4 as a .py: shell lines (!) become comments."""
+    out = []
+    for c in cells[:5]:
+        lines = [("# " + ln if ln.startswith("!") else ln) for ln in c.rstrip("\n").split("\n")]
+        out.append("\n".join(lines))
+    return "\n\n".join(out) + "\n"
 
 
 def build(group: str, out: str) -> List[str]:
-    cells = [
-        CELL0.format(group=group),
-        CELL1,
-        CELL2,
-        CELL3,
-        solution_cell(),
-        CELL5,
-        CELL6,
-    ]
-    nb = {
-        "cells": [cell("code", c) for c in cells],
-        "metadata": {
-            "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
-            "language_info": {"name": "python"},
-        },
-        "nbformat": 4,
-        "nbformat_minor": 5,
-    }
-    for c in nb["cells"]:
-        c["id"] = f"cell-{nb['cells'].index(c)}"
+    template, sources = _template_cells()
+    cells = make_cells(group, sources)
+    nb = json.loads(json.dumps(template))
+    for c, text in zip(nb["cells"], cells):
+        c["source"] = text.splitlines(keepends=True)
+        c["outputs"] = []
+        c["execution_count"] = None
     folder = os.path.join(out, group)
     os.makedirs(folder, exist_ok=True)
     ipynb = os.path.join(folder, group + ".ipynb")
@@ -295,13 +191,13 @@ def build(group: str, out: str) -> List[str]:
         json.dump(nb, f, ensure_ascii=False, indent=1)
         f.write("\n")
     with open(py, "w", encoding="utf-8") as f:
-        f.write("\n\n".join(c.rstrip("\n") for c in (cells[0], cells[3], cells[4])) + "\n")
+        f.write(_py_text(cells))
     return [ipynb, py]
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--group", default="Group_xx", help="team name (default Group_xx)")
+    ap.add_argument("--group", default="Group_17", help="team name (default Group_17)")
     ap.add_argument("--out", default="submission", help="output folder (default submission/)")
     args = ap.parse_args(argv)
     for path in build(args.group, args.out):
