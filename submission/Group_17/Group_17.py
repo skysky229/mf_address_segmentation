@@ -21,7 +21,7 @@ from collections import namedtuple
 # NOTE: you MUST change this cell
 # New methods / functions must be written under class Solution.
 class Solution:
-    _CFG = {
+    _ALIASES = {
         "prefixes": {
             "ward": ["phường", "p", "xã", "x", "thị trấn", "tt", "khu phố", "kp", "tổ", "thôn"],
             "province": ["tỉnh", "t", "thành phố", "tp"],
@@ -165,19 +165,19 @@ class Solution:
         return out
 
     def _setup_normalizer(self):
-        cfg = self._CFG
+        cfg = self._ALIASES
         self._bare_cache = {}
-        self._ALLEY = {self._cfg_words(w) for w in cfg["alley_prefixes"]}
-        self._NEED_ACCENT = {self._cfg_words(w) for w in cfg["accent_required"]}
+        self._ALLEY = {self._alias_words(w) for w in cfg["alley_prefixes"]}
+        self._NEED_ACCENT = {self._alias_words(w) for w in cfg["accent_required"]}
         self._PREFIX = {}
         for field, names in cfg["prefixes"].items():
             for w in names:
-                acc = self._cfg_words(w)
+                acc = self._alias_words(w)
                 key = tuple(self._bare(x) for x in acc)
                 entry = self._PREFIX.setdefault(key, (field, set(), acc in self._ALLEY))
                 entry[1].add(acc)
         self._MAX_PREFIX = max(len(k) for k in self._PREFIX)
-        self._MID = {self._cfg_words(w) for w in cfg["mid_part_prefixes"]}
+        self._MID = {self._alias_words(w) for w in cfg["mid_part_prefixes"]}
         self._GLUED = set(cfg["glued_prefixes"])
         self._DIGIT_GLUED = re.compile(
             r"(%s)(\d+)" % "|".join(sorted(cfg["digit_glued_prefixes"], key=len, reverse=True)))
@@ -204,7 +204,7 @@ class Solution:
             out = self._bare_cache[word] = self._strip_accents(word).lower()
         return out
 
-    def _cfg_words(self, entry):
+    def _alias_words(self, entry):
         return tuple(entry.lower().split())
 
     def _split_glued(self, word, first):
@@ -492,7 +492,7 @@ class Solution:
 
     def _add_alias_keys(self, keys):
         for table in self.ALIAS_TABLES:
-            for alias, expansion in self._CFG.get(table, {}).items():
+            for alias, expansion in self._ALIASES.get(table, {}).items():
                 target = tuple(expansion.split())
                 if target in keys:
                     alias_key = tuple(alias.split())
