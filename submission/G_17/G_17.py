@@ -1,5 +1,5 @@
 # Change your team name to Group_xx
-TEAM_NAME = 'Group_17'
+TEAM_NAME = 'G_17'
 
 # NOTE: you CAN change this cell
 # If you want to use your own database, download it here

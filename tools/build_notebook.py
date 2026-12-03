@@ -1,6 +1,6 @@
 """Build the course submission (Colab notebook + .py).
 
-    python -m tools.build_notebook [--group Group_17] [--out submission]
+    python -m tools.build_notebook [--group G_17] [--out submission]
 
 Copies the lecturer's tools/template/GettingStarted_v2.ipynb and changes only:
 the team name (cell 0), the imports `class Solution` needs (cell 3) and the
@@ -89,7 +89,7 @@ def build(group: str, out: str) -> List[str]:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--group", default="Group_17", help="team name (default Group_17)")
+    ap.add_argument("--group", default="G_17", help="team name (default G_17)")
     ap.add_argument("--out", default="submission", help="output folder (default submission/)")
     args = ap.parse_args(argv)
     for path in build(args.group, args.out):
